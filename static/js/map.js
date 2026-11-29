@@ -490,13 +490,18 @@ function createRoadPopupHtml(feat, latlng) {
 
 function createLandslidePopupHtml(feat, latlng) {
   const p = feat.properties || {};
-  const name = p.name || p.zone_name || p.location || "Landslide Hazard Zone";
-  const susceptibility = p.susceptibility || p.hazard_level || p.severity || "Moderate";
-  const trigger = p.trigger || p.cause || "Heavy Precipitation / Steep Slope";
-  const history = p.recent_history || p.last_event || "Monsoon Active";
+  const name = p.landslide_name || p.name || p.zone_name || p.location || `Historical landslide record ${p.source_fid ?? ""}`;
   const lat = latlng ? latlng.lat.toFixed(5) : "";
   const lon = latlng ? latlng.lng.toFixed(5) : "";
   const safeName = escapePopupStr(name).replace(/'/g, "\\'");
+  const details = [
+    ["Inventory area", p.area_m2 != null ? `${Number(p.area_m2).toLocaleString()} m²` : null],
+    ["Lithology", p.lithology],
+    ["Land cover", p.land_cover],
+    ["Recorded trigger", p.triggered_by],
+    ["Nearby feature", p.near_to],
+    ["Fault", p.fault]
+  ].filter(([, value]) => value != null && value !== "");
 
   return `
     <div class="safe-yatra-feature-popup">
@@ -504,22 +509,10 @@ function createLandslidePopupHtml(feat, latlng) {
         <i class="fa-solid fa-mountain popup-type-icon" style="color:#ea8600;"></i>
         <div class="popup-header-text">
           <h4 class="popup-title">${escapePopupStr(name)}</h4>
-          <span class="popup-sub">Geological Landslide Susceptibility</span>
+          <span class="popup-sub">Historical landslide inventory · Member 1</span>
         </div>
       </div>
-      <div class="popup-risk-badge" style="background:#ea8600;">
-        <i class="fa-solid fa-triangle-exclamation"></i> Susceptibility: ${escapePopupStr(susceptibility)}
-      </div>
-      <div class="popup-meta-grid">
-        <div class="popup-meta-row">
-          <span class="popup-meta-label">Primary Factor:</span>
-          <span class="popup-meta-val">${escapePopupStr(trigger)}</span>
-        </div>
-        <div class="popup-meta-row">
-          <span class="popup-meta-label">Event Record:</span>
-          <span class="popup-meta-val">${escapePopupStr(history)}</span>
-        </div>
-      </div>
+      <div class="popup-meta-grid">${details.map(([label, value]) => `<div class="popup-meta-row"><span class="popup-meta-label">${escapePopupStr(label)}:</span><span class="popup-meta-val">${escapePopupStr(value)}</span></div>`).join("")}</div>
       ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
       <div class="popup-actions-row">
         <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">

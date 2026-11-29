@@ -33,9 +33,9 @@ async function loadAnalyticsAndHealth() {
       healthUl.innerHTML = "";
       
       const fileLabels = {
-        "chamoli_boundary.geojson": "Chamoli Boundary (OSM Rel 374815)",
+        "chamoli_boundary.geojson": "Chamoli Boundary (Member 1 GADM 4.1 reference)",
         "roads.geojson": "Chamoli Road Network (OSM 1,226 Ways)",
-        "landslide_risk.geojson": "Landslide Susceptibility Points",
+        "landslide_risk.geojson": "Member 1 historical landslide inventory (62 polygons)",
         "accident_risk.geojson": "Accident Blackspots Layer",
         "combined_risk.geojson": "Composite Risk Model Layer"
         ,"road_landslide_exposure.geojson": "Member 2 road to susceptibility overlay (5,948 pieces)",
@@ -75,6 +75,20 @@ async function loadAnalyticsAndHealth() {
     if (previews) previews.innerHTML = [[analytics.ahp_preview,"Member 1 · AHP susceptibility classes"],[analytics.rf_preview,"Member 2 · Random Forest susceptibility classes"]].filter(x=>x[0]).map(([src,label])=>`<figure style="margin:12px 0"><figcaption>${label}</figcaption><a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${label}" style="width:100%;height:auto;border:1px solid #dadce0;border-radius:6px"></a></figure>`).join("") || "Map image unavailable";
     const cv = analytics.rf_metrics;
     if (cv && previews) previews.insertAdjacentHTML("beforeend", `<p class="stats-subtext">RF spatial validation: ROC AUC ${Number(cv.roc_auc).toFixed(3)}, balanced accuracy ${Number(cv.balanced_accuracy).toFixed(3)} (${cv.validation}). ${cv.important_limitation}</p>`);
+    if (previews && analytics.rf_feature_importance?.length) {
+      const rows = analytics.rf_feature_importance.map(row => ({
+        name: String(row.feature || "Feature").replace(/^(numeric__|lithology__)/, "").replaceAll("_", " "),
+        value: Number(row.importance)
+      })).filter(row => Number.isFinite(row.value)).sort((a, b) => b.value - a.value);
+      const max = Math.max(...rows.map(row => row.value), 1);
+      const chart = document.createElement("section");
+      chart.className = "rf-feature-importance";
+      chart.innerHTML = `<h4>Random Forest susceptibility feature importance</h4>${rows.map(row => {
+        const label = row.name.replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+        return `<div style="margin:6px 0;font-size:12px"><span>${label}: ${(row.value * 100).toFixed(1)}%</span><span style="display:block;height:7px;width:${Math.max(1, row.value / max * 100)}%;background:#1a73e8;border-radius:5px"></span></div>`;
+      }).join("")}<small>Source: Member 2 susceptibility model's supplied feature importance.</small>`;
+      previews.appendChild(chart);
+    }
 
   } catch (err) {
     console.warn("Analytics fetch error:", err);

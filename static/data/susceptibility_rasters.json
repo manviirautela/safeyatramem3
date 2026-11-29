@@ -36,11 +36,11 @@
     },
     "kind": "classes",
     "valid_value_counts_or_range": {
-      "1": 24242,
-      "2": 765900,
-      "3": 4980184,
-      "4": 2257484,
-      "5": 14464
+      "1": 28412,
+      "2": 801715,
+      "3": 5053192,
+      "4": 2359380,
+      "5": 15948
     },
     "transparent_mask": "Chamoli boundary polygon + source NoData"
   },
@@ -81,11 +81,11 @@
     },
     "kind": "classes",
     "valid_value_counts_or_range": {
-      "1": 1644382,
-      "2": 1640125,
-      "3": 1626892,
-      "4": 1575080,
-      "5": 1566443
+      "1": 1659687,
+      "2": 1660843,
+      "3": 1655925,
+      "4": 1647052,
+      "5": 1646468
     },
     "transparent_mask": "Chamoli boundary polygon + source NoData"
   },

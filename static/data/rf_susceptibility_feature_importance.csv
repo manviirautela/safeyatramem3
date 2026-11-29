@@ -1,0 +1,11 @@
+feature,importance
+numeric__elevation,0.39802520620341986
+numeric__road_distance,0.23653598683175714
+numeric__slope,0.10489361015785287
+numeric__aspect_sin,0.07209774500765655
+numeric__rainfall,0.06490426666093754
+numeric__aspect_cos,0.06411662855103892
+lithology__lithology_4.0,0.03442993371173461
+lithology__lithology_3.0,0.019557725074287442
+lithology__lithology_2.0,0.003499320942493356
+lithology__lithology_5.0,0.0019395768588216138

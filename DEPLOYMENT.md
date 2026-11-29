@@ -1,25 +1,34 @@
-# Safe Yatra deployment
+# SafeYatra deployment guide
 
-See [README.md](README.md) for the full feature list, architecture, local installation, GIS/routing methodology, data sources and limitations.
+## Runtime requirements
 
-## Production service
+- Python 3.10 or newer and the packages in `requirements.txt`.
+- `static/data/` in the build artifact (including all three susceptibility PNGs, the manifest, boundary, OSM roads, road exposure and historic inventory).
+- No GIS desktop software, GDAL, Rasterio or source GeoTIFFs are needed at runtime. Those are only needed to rebuild overlays.
+- An HTTPS-capable production WSGI host. OpenStreetMap tile access is an external browser dependency; Nominatim search is optional and can be rate-limited.
 
-Use Python 3.10+ and install the runtime packages plus Gunicorn:
+## Production start command
+
+On a Linux Python web service, install Gunicorn with the application packages and run:
 
 ```bash
 python -m pip install -r requirements.txt gunicorn
 gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} app:app
 ```
 
-Configure a persistent, randomly generated `SECRET_KEY` in the deployment platform. Set `COOKIE_SECURE=true` when served over HTTPS. The Flask development server is for local use only. Include the complete `static/data/` directory in the deployment artifact. Keep the service on one worker unless the host has sufficient memory for multiple copies of the 78k-node road graph and spatial index.
+One worker is the conservative default: the app builds a 76k-node road graph and spatial index at startup and keeps them in memory. Startup takes several seconds. Additional workers each duplicate that memory. Configure the host's health check to request `/` or `/api/statistics` after startup.
 
-The file-backed `users.json` account store is only suitable for a single-instance demo. It is ignored by Git and created at runtime; for public multi-instance deployment use a managed database. Do not copy user data from prior Git history into a production deployment.
+## Environment variables
 
-The web map depends on outbound access to its tile service and Nominatim. Respect Nominatim's usage policy; use a hosted geocoding service appropriate for production-scale traffic. No GeoTIFF/GDAL/Rasterio dependency is required at runtime.
+- `SECRET_KEY`: persistent, randomly generated secret for Flask sessions. Set in the host secret store; do not use the per-process development fallback in production.
+- `COOKIE_SECURE=true`: enable when the public app is served over HTTPS. HTTP-only and `SameSite=Lax` cookies are enabled by default.
+- `PORT`: service port, commonly supplied by the hosting platform.
 
-## Rebuild raster overlays (optional)
+Never commit `.env`, account records, access tokens or private keys. `users.json` is ignored by Git and created at runtime. The current file-backed login store is suitable only for a single-instance demonstration; replace it with a managed database and add account recovery/rate-limiting controls before public multi-instance use. Previous development history contained local account hashes; do not restore old account data, and arrange password resets for any real accounts that used those records.
 
-The committed app already contains the generated PNG overlays and `static/data/susceptibility_rasters.json`. To regenerate them, first retrieve only the required source TIFFs from a separate GIS repository checkout:
+## GIS source and optional overlay rebuild
+
+The app's rendered PNG overlays and manifest are included in `static/data/` to keep production free of GIS build dependencies. When rebuilding, use a separate, hydrated Member 1/2 GIS checkout:
 
 ```bash
 git lfs install
@@ -28,15 +37,20 @@ git lfs checkout
 git lfs ls-files
 ```
 
-From the Member 3 app checkout, install optional build packages and pass the GIS checkout path:
+From the app checkout, run `python -m pip install -r requirements-raster-build.txt`, then `python scripts/build_susceptibility_overlays.py --gis-root ../Safeyatra-chamoli`. The builder validates the AHP source files, checks raster values, applies the project GADM boundary/NoData mask, and reprojects to Leaflet's EPSG:3857 display grid. Do not copy source TIFFs into the Member 3 application repository.
 
-```bash
-python -m pip install -r requirements-raster-build.txt
-python scripts/build_susceptibility_overlays.py --gis-root ../Safeyatra-chamoli
-```
+## Verification after deployment
 
-The build verifies the supplied AHP class raster against the final AHP map, validates Random Forest probability range, reprojects to EPSG:3857, and applies NoData and district-boundary alpha transparency. This is a build-time operation only. Never commit the large source GeoTIFFs to the Member 3 app repository.
+1. Request `/`, `/api/statistics`, `/api/analytics`, `/api/road-exposure`, and `/api/landslide`.
+2. Confirm all three raster images load from `/static/data/` and the manifest is served.
+3. Toggle each raster individually; check its corresponding legend and opacity control.
+4. Search and route between locations inside Chamoli. Requests outside the GADM polygon are rejected. Some pairs can return an explicit no-path error if the road graph lacks a connection.
+5. Check logs for startup data counts, external tile/geocoder failures and route latency.
 
-## Operations check
+## Operational limitations
 
-After deploy, verify `/`, `/api/statistics`, `/api/road-exposure`, and `/api/analytics`. Confirm the three raster overlays load in the Layers panel and test route requests within the supplied district polygon. Routes can be unavailable where the committed OSM graph has no connected path. A missing exposure match is reported as unknown; it must not be interpreted as zero risk.
+- The Chamoli GADM 4.1 polygon is a project reference boundary, not a legal survey.
+- OSM road data is a static undirected extract and does not provide live closure, speed, access restriction or traffic information. No travel time is calculated.
+- Route susceptibility coverage can be incomplete; unknown edges remain distance-only for pathfinding and are explicitly reported. A lower-exposure label requires 100% coverage for both paths.
+- Historical accident statistics are annual aggregates; no blackspot points are shown without verified coordinates. Susceptibility is not a real-time forecast or a safety guarantee.
+- Nominatim and public OSM tiles are third-party services. Use a provider and follow its usage policy for public traffic.

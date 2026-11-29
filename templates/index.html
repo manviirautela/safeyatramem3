@@ -261,7 +261,7 @@
           <span class="layer-checkbox-custom"></span>
           <div class="layer-meta">
             <span class="layer-name"><i class="fa-solid fa-draw-polygon" style="color: #673ab7;"></i> Chamoli District Boundary</span>
-            <span class="layer-desc">Authoritative OpenStreetMap Relation 374815</span>
+            <span class="layer-desc">Member 1 GADM 4.1 Chamoli reference boundary</span>
           </div>
         </label>
 
@@ -270,7 +270,7 @@
           <span class="layer-checkbox-custom"></span>
           <div class="layer-meta">
             <span class="layer-name"><i class="fa-solid fa-road" style="color: #1a73e8;"></i> Chamoli Road Network (OSM)</span>
-            <span class="layer-desc">1,226 verified ways (NH-7, NH-107A, NH-109, etc.)</span>
+            <span class="layer-desc">1,226 OpenStreetMap road features, clipped to the district</span>
           </div>
         </label>
 
@@ -302,8 +302,8 @@
           <input type="checkbox" id="chkLayerLandslides" />
           <span class="layer-checkbox-custom"></span>
           <div class="layer-meta">
-            <span class="layer-name"><i class="fa-solid fa-mountain" style="color: #ea8600;"></i> Landslide Susceptibility Points</span>
-            <span class="layer-desc" style="color:#d93025;font-weight:500;">Chamoli risk dataset not available yet</span>
+            <span class="layer-name"><i class="fa-solid fa-mountain" style="color: #ea8600;"></i> Member 1 Historical Landslide Inventory</span>
+            <span class="layer-desc">62 historical inventory polygons; source attributes only</span>
           </div>
         </label>
 
@@ -375,7 +375,7 @@
         </div>
         <div class="counter-card">
           <span class="counter-num" id="statLandslides">Pending</span>
-          <span class="counter-title">Landslide Points</span>
+          <span class="counter-title">Historical Landslide Polygons</span>
         </div>
         <div class="counter-card">
           <span class="counter-num" id="statAccidents">Pending</span>
@@ -404,7 +404,7 @@
 
       <div class="about-notice-box" style="background:#f8f9fa;border:1px solid #dadce0;border-radius:8px;padding:12px;font-size:12px;color:#5f6368;">
         <strong><i class="fa-solid fa-circle-info" style="color:#1a73e8;"></i> Technical Accuracy Policy:</strong>
-        In accordance with project guidelines, only genuine OpenStreetMap road network geometries and authoritative administrative boundaries are rendered. No fabricated incidents or synthetic risk coordinates are used.
+        The map uses genuine OpenStreetMap road geometries and Member 1's GADM 4.1 Chamoli reference boundary. No fabricated incidents or synthetic risk coordinates are used.
       </div>
     </div>
 
@@ -431,7 +431,7 @@
             Safe Yatra calculates edge weights using distance modified by normalized risk score:
           </p>
           <div class="code-formula">
-            <code>route_cost = distance × [1 + λ × (normalized_risk / 100)]</code>
+            <code>route_cost = distance × [1 + 3λ × (mapped_exposure_index / 100)]</code>
           </div>
           <p class="guide-body">
             The parameter <strong>λ (lambda)</strong> can be adjusted in the Directions tab to calibrate risk aversion.
