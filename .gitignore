@@ -9,3 +9,6 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 users.json
+*.sqlite
+*.sqlite3
+*.db

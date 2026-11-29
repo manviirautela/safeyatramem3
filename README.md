@@ -1,5 +1,7 @@
 # SafeYatra — Chamoli Road and Landslide Decision Support
 
+[![Flask](https://img.shields.io/badge/Flask-3.x-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/) [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%2B-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/) [![Supabase](https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/) [![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?logo=leaflet&logoColor=white)](https://leafletjs.com/)
+
 SafeYatra is a Flask and Leaflet application for viewing the OpenStreetMap road network, Member 2 road-level landslide exposure, Member 1/2 susceptibility rasters, historical landslide inventory polygons, annual accident statistics, and shortest-path alternatives within Chamoli district, Uttarakhand.
 
 It is a project decision-support demonstration. It does not provide live road conditions, closures, traffic, emergency alerts, or a probability that a particular route will experience a landslide or accident.
@@ -15,10 +17,63 @@ It is a project decision-support demonstration. It does not provide live road co
 - Annual accident summaries (979 records across 2001–2022), exposure distribution, Member 2 spatial cross-validation metrics, and actual susceptibility-model feature importance.
 - Uttarakhand PWD-identified Chamoli blackspot sections. Kasba Ghat's official 17.000–17.750 km chainage is shown as an explicitly approximate corridor along the app's OSM route; Sanaga Bend/Rangtoli remains unplotted because the official PWD GIS coordinate is only the placeholder 30,79. Routes near the mappable section receive a source-backed warning.
 - Responsive map controls, directions, layer, analytics and risk-guide panels, plus the existing account interface.
+- Persistent account data through SQLAlchemy and PostgreSQL: scrypt password hashes, saved places, server-verified route snapshots and search history. GIS and ML datasets remain static assets, separate from user data.
+
+## Account data architecture
+
+The Flask service connects over TLS to the Supabase Session Pooler using the least-privilege `safeyatra_app` role. PostgreSQL stores only account profiles and user-generated records; GIS and ML assets remain committed static files. Alembic administrator credentials are used for a one-off migration operation and removed from the Render runtime after provisioning. The public service uses only the restricted role.
+
+```mermaid
+flowchart LR
+  Browser[Leaflet and account UI] -->|HTTPS JSON, session and CSRF| Flask[Flask on Render]
+  Flask -->|TLS, DATABASE_URL| AppRole[safeyatra_app]
+  AppRole --> PG[(Supabase PostgreSQL)]
+  PG --> Users[Users]
+  Users --> Places[Saved places]
+  Users --> Routes[Saved routes]
+  Users --> Searches[Search history]
+  Flask --> GIS[Static Chamoli GIS and ML data]
+```
+
+```mermaid
+erDiagram
+  USERS ||--o{ SAVED_PLACES : owns
+  USERS ||--o{ SAVED_ROUTES : owns
+  USERS ||--o{ SEARCH_HISTORY : records
+  USERS {
+    uuid id PK
+    varchar email UK
+    varchar password_hash
+  }
+  SAVED_PLACES {
+    uuid id PK
+    uuid user_id FK
+    varchar name
+    float latitude
+    float longitude
+  }
+  SAVED_ROUTES {
+    uuid id PK
+    uuid user_id FK
+    varchar route_type
+    float distance_km
+    jsonb route_geometry
+  }
+  SEARCH_HISTORY {
+    uuid id PK
+    uuid user_id FK
+    varchar query
+    jsonb selected_location
+  }
+```
+
+See [`DATABASE_DOCUMENTATION.md`](DATABASE_DOCUMENTATION.md) for complete column, constraint, RLS, connection and migration details. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the one-off privileged migration procedure and the restricted runtime configuration.
 
 ## Architecture
 
 - `app.py`: Flask pages and JSON APIs; loads and clips OSM roads to the district polygon; constructs a NetworkX graph and spatial index; searches and validates locations; calculates routes, exposure coverage and analytics; handles account/session endpoints.
+- `database.py`: SQLAlchemy schema and connection/session helpers; pooled SSL PostgreSQL connections, bounded for the Render single-worker service, with controlled failure responses.
+- `migrations/`: Alembic schema history; PostgreSQL Row Level Security policies and a restricted server-only `safeyatra_app` role.
 - `templates/`: application and informational HTML.
 - `static/js/`: Leaflet map, routing UI and analytics dashboard.
 - `static/css/`: map, panel, dashboard and responsive styles.
@@ -27,7 +82,7 @@ It is a project decision-support demonstration. It does not provide live road co
 - `scripts/run_final_verification.py`: integration audit of the source rasters, GIS assets, APIs, 15 routes, route-risk calculations, source CSV/metrics and (when reachable) OSRM distance comparison.
 - `scripts/run_extended_route_audit.py`: audits 30 additional route pairs against actual OSM graph edges and the Chamoli boundary, including route exposure and alternatives.
 - `scripts/build_blackspot_geojson.py`: recreates the approximate Kasba Ghat chainage corridor from the documented PWD interval and the local Nandprayag–Ghat OSM route.
-- `tests/test_final_features.py`: production health, blackspot provenance, out-of-district search and synthetic exposure-weighted route regression tests (`python -m unittest discover -s tests`).
+- `tests/`: GIS/routing regressions and database-backed auth, account isolation, CSRF, route persistence and connection failure tests (`python -m unittest discover -s tests`).
 
 ## Data and GIS sources
 
@@ -53,6 +108,8 @@ Requirements: Python 3.10+; the package versions are resolved from `requirements
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+$env:DATABASE_URL = "sqlite:///safeyatra-dev.sqlite"
+python -m alembic upgrade head
 $env:SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(48))")
 python app.py
 ```
@@ -63,6 +120,8 @@ python app.py
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
+export DATABASE_URL="sqlite:///safeyatra-dev.sqlite"
+python -m alembic upgrade head
 export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 python app.py
 ```
@@ -126,7 +185,14 @@ python scripts/run_extended_route_audit.py
 python -m unittest discover -s tests -v
 ```
 
-The first script audits source GeoTIFF metadata and hashes, displayed-raster pixel agreement, boundary clipping, all 5,948 segment IDs and class counts, the historical inventory, Flask APIs and 15 specified Chamoli routes. It checks that route polylines consist of real connected graph edges and independently recalculates distance-weighted route exposure and coverage. The extended audit checks 30 more pairs, including route alternatives. The unit tests cover production configuration, readiness, search validation, sessions and risk-weighted routing. The first script needs a separate GIS checkout; the other two use committed app data. OSRM comparison runs only when the service is available. See `FINAL_TEST_REPORT.md` for results from the audited build.
+The first script audits source GeoTIFF metadata and hashes, displayed-raster pixel agreement, boundary clipping, all 5,948 segment IDs and class counts, the historical inventory, Flask APIs and 15 specified Chamoli routes. It checks that route polylines consist of real connected graph edges and independently recalculates distance-weighted route exposure and coverage. The extended audit checks 30 more pairs, including route alternatives. The unit tests cover production configuration, readiness, search validation, sessions, PostgreSQL-backed account flows (using an isolated SQLite test database locally) and risk-weighted routing. The first script needs a separate GIS checkout; the other two use committed app data. OSRM comparison runs only when the service is available. See `FINAL_TEST_REPORT.md` and `DATABASE_TEST_REPORT.md` for results.
+
+The database/API suite is safe for local use and creates only a disposable SQLite test database:
+
+```bash
+python -m unittest discover -s tests -v
+python -m alembic upgrade head
+```
 
 ## HTTP API
 
@@ -139,7 +205,7 @@ The first script audits source GeoTIFF metadata and hashes, displayed-raster pix
 | `/api/search?q=...`, `/api/reverse-geocode?lat=...&lon=...` | GET | Boundary-checked local/external search and reverse lookup. External Nominatim results are filtered to the Chamoli polygon. |
 | `/api/find-route` | POST | JSON: `source_lat`, `source_lon`, `dest_lat`, `dest_lon`, optional `lambda` from 0 to 1.5. Returns graph-based distance and candidate route geometry, exposure coverage, warnings and snap distances. Endpoints outside Chamoli return HTTP 400. |
 
-Account demo endpoints are `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/save-place` and `/api/auth/log-search`. The current JSON-file account store is for single-instance demonstrations only.
+Account endpoints are `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/save-place`, `/api/auth/save-route`, `/api/auth/log-search`, `/api/auth/saved-places/<id>`, `/api/auth/saved-routes/<id>` and `/api/auth/search-history`. Mutating requests require the session's `X-CSRF-Token`. Account/user records are PostgreSQL data; GIS/ML files remain in `static/data/`.
 
 ## Deployment
 
@@ -159,7 +225,7 @@ Additional project materials: [architecture](PROJECT_ARCHITECTURE.md), [data sou
 - OSM coverage/topology and the nearest-node snap limit route availability and accuracy. The source graph is static, undirected and has no closure, access restriction, speed or live traffic updates.
 - Susceptibility and exposure describe supplied mapped/modelled data, not current conditions or assured outcomes.
 - Public Nominatim access can be unavailable or rate-limited; locally listed places remain searchable. OpenStreetMap tile availability also depends on the network and its usage policy.
-- User records are stored in a local `users.json` file at runtime. This is only suitable for a single-instance demo. Use a managed database and deployment-grade account controls before public multi-instance use. Do not restore old account records from Git history.
+- Supabase Free projects have a 500 MB database limit and may pause after a week without activity; the Free plan does not include automatic backups. Treat accounts as demo data and export/back up PostgreSQL before migrations or important use. See [`DATABASE_DOCUMENTATION.md`](DATABASE_DOCUMENTATION.md) and Supabase's [current pricing](https://supabase.com/pricing). No account records are restored from Git history.
 
 ## Source control
 
