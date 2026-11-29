@@ -16,7 +16,3 @@ services:
         value: "true"
       - key: DATABASE_URL
         sync: false
-      - key: MIGRATION_DATABASE_URL
-        sync: false
-      - key: APP_DB_PASSWORD
-        sync: false

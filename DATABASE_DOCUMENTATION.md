@@ -10,7 +10,7 @@ PostgreSQL stores dynamic account data only: user profiles, password hashes, sav
 flowchart LR
   Browser[Leaflet and account UI] -->|same-origin JSON + session cookie + CSRF token| Flask[Flask on Render]
   Flask -->|DATABASE_URL · TLS · bounded pool| AppRole[safeyatra_app role]
-  Alembic[Alembic startup migrations] -->|MIGRATION_DATABASE_URL · TLS| Admin[Supabase migration connection]
+  Alembic[One-off operator migration] -->|temporary admin URL · TLS| Admin[Supabase migration connection]
   AppRole --> PG[(Supabase PostgreSQL)]
   Admin --> PG
   Flask --> GIS[Committed GeoJSON, CSV and raster PNG assets]
@@ -89,15 +89,15 @@ Set these values in Render's secret environment settings, not in Git:
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | Runtime session-pooler URL for the restricted `safeyatra_app` role, with `sslmode=require`. |
-| `MIGRATION_DATABASE_URL` | Admin session-pooler URL used only by Alembic during service start. Keep it secret and do not expose it to browser code. |
-| `APP_DB_PASSWORD` | Random password for the restricted role created/updated by the second migration; use a unique value of at least 24 characters. |
+| `MIGRATION_DATABASE_URL` | Temporary admin session-pooler URL used only for a one-off Alembic operation. It is not required by the public service and should be removed from Render after migration. |
+| `APP_DB_PASSWORD` | Temporary random password used to provision/rotate the restricted role. Keep it out of the runtime environment after provisioning. |
 | `SECRET_KEY` | Existing persistent Flask signing key; preserve the current Render value. |
 | `APP_ENV=production` | Requires `SECRET_KEY` and turns on secure cookies. |
 | `COOKIE_SECURE=true` | Secure HTTPS session cookie. |
 
 `database.py` normalizes PostgreSQL URLs to psycopg 3 and forces `sslmode=require` if omitted. Each Gunicorn worker uses a small SQLAlchemy pool (2 connections, no overflow, pre-ping and 5-minute recycle). With the current single worker, this stays within the Free database connection budget. The admin URL is not used by the Flask request pool.
 
-The Render startup migration runner catches database connectivity/migration errors without printing the URL or password, then starts Flask so map, routing and GIS APIs continue to work. Account endpoints return a controlled HTTP 503 until PostgreSQL is reachable and migrated. `/healthz` intentionally checks the map data/road graph independently of the account database.
+The migration runner uses only `MIGRATION_DATABASE_URL`; it never elevates the restricted `DATABASE_URL` connection. If the admin URL is absent, it skips migrations and lets Flask start with the existing schema. Account endpoints return a controlled HTTP 503 until PostgreSQL is reachable and migrated. `/healthz` intentionally checks the map data/road graph independently of the account database.
 
 ## Schema migrations
 
@@ -113,7 +113,7 @@ $env:DATABASE_URL = "sqlite:///safeyatra-dev.sqlite"
 python -m alembic upgrade head
 ```
 
-Production runs `python scripts/safe_migrate.py` at Render startup using `MIGRATION_DATABASE_URL`. To inspect migration state in a secure shell, run `alembic current` with the admin URL in the environment; never put credentials on the command line or in shell history.
+Run `python scripts/safe_migrate.py` as a one-off operator task with `MIGRATION_DATABASE_URL` set in the process environment. Do not configure the administrator URL or `APP_DB_PASSWORD` in the long-lived Render runtime. To inspect migration state in a secure shell, run `alembic current` with the admin URL in the environment; never put credentials on the command line or in shell history. Future schema changes use the same one-off migration step before deploying application code.
 
 ## Legacy file-store migration
 

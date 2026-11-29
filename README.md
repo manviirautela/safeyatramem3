@@ -19,6 +19,56 @@ It is a project decision-support demonstration. It does not provide live road co
 - Responsive map controls, directions, layer, analytics and risk-guide panels, plus the existing account interface.
 - Persistent account data through SQLAlchemy and PostgreSQL: scrypt password hashes, saved places, server-verified route snapshots and search history. GIS and ML datasets remain static assets, separate from user data.
 
+## Account data architecture
+
+The Flask service connects over TLS to the Supabase Session Pooler using the least-privilege `safeyatra_app` role. PostgreSQL stores only account profiles and user-generated records; GIS and ML assets remain committed static files. Alembic administrator credentials are used for a one-off migration operation and removed from the Render runtime after provisioning. The public service uses only the restricted role.
+
+```mermaid
+flowchart LR
+  Browser[Leaflet and account UI] -->|HTTPS JSON, session and CSRF| Flask[Flask on Render]
+  Flask -->|TLS, DATABASE_URL| AppRole[safeyatra_app]
+  AppRole --> PG[(Supabase PostgreSQL)]
+  PG --> Users[Users]
+  Users --> Places[Saved places]
+  Users --> Routes[Saved routes]
+  Users --> Searches[Search history]
+  Flask --> GIS[Static Chamoli GIS and ML data]
+```
+
+```mermaid
+erDiagram
+  USERS ||--o{ SAVED_PLACES : owns
+  USERS ||--o{ SAVED_ROUTES : owns
+  USERS ||--o{ SEARCH_HISTORY : records
+  USERS {
+    uuid id PK
+    varchar email UK
+    varchar password_hash
+  }
+  SAVED_PLACES {
+    uuid id PK
+    uuid user_id FK
+    varchar name
+    float latitude
+    float longitude
+  }
+  SAVED_ROUTES {
+    uuid id PK
+    uuid user_id FK
+    varchar route_type
+    float distance_km
+    jsonb route_geometry
+  }
+  SEARCH_HISTORY {
+    uuid id PK
+    uuid user_id FK
+    varchar query
+    jsonb selected_location
+  }
+```
+
+See [`DATABASE_DOCUMENTATION.md`](DATABASE_DOCUMENTATION.md) for complete column, constraint, RLS, connection and migration details. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the one-off privileged migration procedure and the restricted runtime configuration.
+
 ## Architecture
 
 - `app.py`: Flask pages and JSON APIs; loads and clips OSM roads to the district polygon; constructs a NetworkX graph and spatial index; searches and validates locations; calculates routes, exposure coverage and analytics; handles account/session endpoints.

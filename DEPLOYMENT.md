@@ -26,12 +26,16 @@ One worker is the conservative default: the app builds a 76k-node road graph and
 - `COOKIE_SECURE=true`: enable when the public app is served over HTTPS. HTTP-only and `SameSite=Lax` cookies are enabled by default.
 - `PORT`: service port, commonly supplied by the hosting platform.
 - `DATABASE_URL`: Supabase session-pooler URL for the restricted `safeyatra_app` role (IPv4-compatible), with `sslmode=require`.
-- `MIGRATION_DATABASE_URL`: Supabase session-pooler URL for the database owner, used only by startup migrations.
-- `APP_DB_PASSWORD`: unique random password (24+ characters) for the restricted runtime role, provisioned by migration `20261129_0002`.
+- `MIGRATION_DATABASE_URL`: temporary Supabase session-pooler URL for the database owner. Set only for a one-off migration process, then remove from Render.
+- `APP_DB_PASSWORD`: temporary unique random password (24+ characters) used by migration `20261129_0002` to provision the restricted runtime role. Remove from Render after provisioning.
 - `FLASK_DEBUG`: leave unset or `false` in production. The built-in server is not a production server.
 - `APP_ENV=production`: makes startup fail if `SECRET_KEY` is absent and enables secure cookies by default.
 
-Never commit `.env`, database URLs, account records, access tokens or private keys. The application does not create or fall back to `users.json`. If database variables are absent or Supabase is unreachable, account endpoints return a clear 503 response while map, routing and analytics remain available. Database migrations run at Render startup; check logs for migration errors before relying on account persistence. The optional legacy importer only works with a trusted file explicitly supplied by an operator; no such file was present in this checkout, so no old accounts were imported.
+Never commit `.env`, database URLs, account records, access tokens or private keys. The application does not create or fall back to `users.json`. If `DATABASE_URL` is absent or Supabase is unreachable, account endpoints return a clear 503 response while map, routing and analytics remain available. The public runtime does not need an administrator database credential. The optional legacy importer only works with a trusted file explicitly supplied by an operator; no such file was present in this checkout, so no old accounts were imported.
+
+### One-off database migration
+
+Before a schema-changing release, expose `MIGRATION_DATABASE_URL` and, when provisioning/rotating the app role, `APP_DB_PASSWORD` only to the migration process. Run `python scripts/safe_migrate.py`, verify the Alembic revision and PostgreSQL objects, then remove both temporary variables from the Render service before relying on it. The runner skips migrations when the admin URL is absent and never falls back to the restricted `DATABASE_URL`. Deploy application code after migration; confirm the log reports the existing migration revision and the public auth APIs succeed.
 
 ## GIS source and optional overlay rebuild
 
