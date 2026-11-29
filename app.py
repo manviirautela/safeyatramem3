@@ -13,6 +13,7 @@ import secrets
 import time
 import re
 import csv
+import threading
 from pathlib import Path
 from functools import wraps
 from flask import (Flask, jsonify, render_template, request, session)
@@ -41,11 +42,15 @@ except ImportError:
     logging.warning("scipy not installed. pip install scipy")
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", secrets.token_hex(32))
+IS_PRODUCTION = os.environ.get("APP_ENV", "").strip().lower() == "production"
+configured_secret = os.environ.get("SECRET_KEY")
+if IS_PRODUCTION and not configured_secret:
+    raise RuntimeError("SECRET_KEY must be configured in the environment when APP_ENV=production")
+app.secret_key = configured_secret or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() in {"1", "true", "yes"},
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true" if IS_PRODUCTION else "false").lower() in {"1", "true", "yes"},
 )
 logging.basicConfig(level=logging.INFO)
 
@@ -257,6 +262,12 @@ def init_road_network():
 
 init_road_network()
 
+def risk_edge_cost(distance_m, risk_index, risk_weight):
+    """Distance cost with the documented exposure weighting; unknown stays distance-only."""
+    if risk_index is None:
+        return float(distance_m)
+    return float(distance_m) * (1.0 + (float(risk_index) / 100.0) * 3.0 * float(risk_weight))
+
 def update_road_graph_risks(G, risk_weight=1.0) -> bool:
     """
     Associates documented risk datasets (combined_risk.geojson, landslide_risk.geojson,
@@ -383,10 +394,7 @@ def update_road_graph_risks(G, risk_weight=1.0) -> bool:
     # 5. Compute risk_cost for Dijkstra risk routing
     for u, v, d in G.edges(data=True):
         r = d.get("risk_score")
-        if r is not None:
-            d["risk_cost"] = d["distance"] * (1.0 + (r / 100.0) * 3.0 * risk_weight)
-        else:
-            d["risk_cost"] = d["distance"]
+        d["risk_cost"] = risk_edge_cost(d["distance"], r, risk_weight)
 
     return has_data
 
@@ -659,6 +667,12 @@ def index():
 def about():
     return render_template("about.html")
 
+@app.route("/healthz")
+def healthz():
+    """Lightweight readiness check for production hosting probes."""
+    ready = CHAMOLI_POLYGON is not None and ROAD_GRAPH is not None and ROAD_GRAPH.number_of_edges() > 0
+    return jsonify({"status": "ok" if ready else "not_ready"}), 200 if ready else 503
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 6. DATASET APIS (REAL DATA ONLY)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -765,10 +779,14 @@ def api_landslide():
 def api_accidents():
     d = load_geojson("accident_risk.geojson")
     if d is None or d.get("status") == "unavailable" or len(d.get("features", [])) == 0:
+        inventory_path = DATA_DIR / "blackspot_inventory.json"
+        inventory = json.loads(inventory_path.read_text(encoding="utf-8")) if inventory_path.exists() else {"candidates": []}
         return jsonify({
-            "status": "unavailable",
-            "message": "Chamoli accident records dataset not available yet. Awaiting verified traffic police/MoRTH records."
-        }), 404
+            "type": "FeatureCollection", "features": [],
+            "status": "documented_candidates_unlocated" if inventory.get("candidates") else "unavailable",
+            "message": "Documented blackspot candidates have no verified coordinates; no markers or route warnings are plotted.",
+            "documented_candidates": inventory.get("candidates", []),
+        })
     return jsonify(d)
 
 @app.route("/api/combined-risk")
@@ -851,8 +869,25 @@ def api_statistics():
 # ─────────────────────────────────────────────────────────────────────────────
 
 _last_nominatim = 0.0
+_nominatim_lock = threading.Lock()
 _search_cache = {}
 _reverse_cache = {}
+
+def _request_nominatim(url):
+    """Serialize public Nominatim requests to at most one per second per worker."""
+    global _last_nominatim
+    import urllib.request
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "SafeYatra/4.0 (+https://github.com/manviirautela/safeyatramem3; educational Chamoli road-safety project)",
+        "Accept": "application/json"
+    })
+    with _nominatim_lock:
+        gap = time.monotonic() - _last_nominatim
+        if gap < 1.0:
+            time.sleep(1.0 - gap)
+        _last_nominatim = time.monotonic()
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            return json.loads(resp.read().decode("utf-8"))
 
 def clean_location_label(name, village_town="", tehsil="", district="Chamoli", state="Uttarakhand"):
     """Builds a clean, non-duplicated hierarchical location label."""
@@ -899,6 +934,8 @@ def api_reverse_geocode():
         lon = float(request.args.get("lon"))
     except (TypeError, ValueError):
         return jsonify({"status": "error", "message": "Valid lat and lon query parameters required"}), 400
+    if not math.isfinite(lat) or not math.isfinite(lon) or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        return jsonify({"status": "error", "message": "Latitude/longitude are outside valid geographic ranges"}), 400
 
     cache_key = (round(lat, 4), round(lon, 4))
     if cache_key in _reverse_cache:
@@ -906,11 +943,10 @@ def api_reverse_geocode():
 
     in_chamoli, status_msg = is_point_in_chamoli(lat, lon)
 
-    # Respect Nominatim rate limit (1 req/sec)
-    gap = time.time() - _last_nominatim
-    if gap < 1.0:
-        time.sleep(1.0 - gap)
-    _last_nominatim = time.time()
+    # Do not send coordinates outside the study area to a third-party service.
+    if not in_chamoli:
+        return jsonify({"name": f"Location ({lat:.4f}, {lon:.4f})", "readable_label": "Outside Chamoli District",
+                        "lat": lat, "lon": lon, "in_chamoli": False, "boundary_status": status_msg})
 
     import urllib.request, urllib.parse
     params = urllib.parse.urlencode({
@@ -921,13 +957,8 @@ def api_reverse_geocode():
         "zoom": 16
     })
     url = f"https://nominatim.openstreetmap.org/reverse?{params}"
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "SafeYatra-Chamoli/3.1 (education-research; road-risk-mapping)"
-    })
-
     try:
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode())
+        data = _request_nominatim(url)
         
         addr = data.get("address", {})
         road = addr.get("road") or addr.get("highway") or ""
@@ -987,6 +1018,8 @@ def api_search():
     q = request.args.get("q", "").strip()
     if not q:
         return jsonify([])
+    if len(q) > 120:
+        return jsonify({"status": "error", "message": "Search query must be 120 characters or fewer"}), 400
 
     # 1. Direct Coordinate parsing: "lat, lon"
     coord_match = re.match(r"^([-+]?\d{1,2}(?:\.\d+)?)[,\s]+([-+]?\d{1,3}(?:\.\d+)?)$", q)
@@ -1053,11 +1086,6 @@ def api_search():
             return jsonify(_search_cache[clean_q])
 
     # 2. Query OpenStreetMap Nominatim with Chamoli viewbox prioritizing
-    gap = time.time() - _last_nominatim
-    if gap < 1.0:
-        time.sleep(1.0 - gap)
-    _last_nominatim = time.time()
-
     import urllib.request, urllib.parse, unicodedata
     search_query = f"{q}, Uttarakhand, India"
     params = urllib.parse.urlencode({
@@ -1070,14 +1098,9 @@ def api_search():
         "bounded": 1
     })
     url = f"https://nominatim.openstreetmap.org/search?{params}"
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "SafeYatra-Chamoli/3.1 (education-research; road-risk-mapping)"
-    })
-
     matches = []
     try:
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            nom_results = json.loads(resp.read().decode())
+        nom_results = _request_nominatim(url)
         
         seen_coords = set()
 
@@ -1311,16 +1334,39 @@ def api_find_route():
         alt_nodes = None
         alt_is_risk_avoidance = False
 
-        if has_real_risk_data and calc_risk_score is not None and calc_risk_score > 40:
+        if has_real_risk_data and calc_risk_score is not None:
             try:
                 candidate_alt = nx.dijkstra_path(ROAD_GRAPH, src_node, dst_node, weight="risk_cost")
                 if candidate_alt != path_nodes:
                     e1 = set(tuple(sorted([path_nodes[i], path_nodes[i+1]])) for i in range(len(path_nodes)-1))
                     e2 = set(tuple(sorted([candidate_alt[i], candidate_alt[i+1]])) for i in range(len(candidate_alt)-1))
                     shared = sum(ROAD_GRAPH[u][v]["distance"] for u, v in e1.intersection(e2))
-                    if (shared / max(total_dist_m, 1)) * 100 <= 60.0:
+                    # Mountain corridors naturally share trunk-road segments.
+                    # Permit up to 85% shared distance, then require a genuinely
+                    # lower measured exposure index before making that claim.
+                    if (shared / max(total_dist_m, 1)) * 100 <= 85.0:
                         alt_nodes = candidate_alt
                         alt_is_risk_avoidance = True
+            except Exception:
+                pass
+
+        # If the unconstrained risk optimum is still the shortest path (or
+        # shares too much of it), penalize the shortest path's edges and find
+        # the best remaining route using the same exposure-weighted cost.
+        # This exposes actual lower-exposure detours when the risk weight makes
+        # them competitive, while preserving a distinct ordinary fallback.
+        if alt_nodes is None and has_real_risk_data and calc_risk_score is not None and lam > 0:
+            try:
+                G_risk_alt = ROAD_GRAPH.copy()
+                for u, v in zip(path_nodes, path_nodes[1:]):
+                    G_risk_alt[u][v]["risk_cost"] *= 3.0
+                candidate_alt = nx.dijkstra_path(G_risk_alt, src_node, dst_node, weight="risk_cost")
+                e1 = {tuple(sorted((path_nodes[i], path_nodes[i+1]))) for i in range(len(path_nodes)-1)}
+                e2 = {tuple(sorted((candidate_alt[i], candidate_alt[i+1]))) for i in range(len(candidate_alt)-1)}
+                shared = sum(ROAD_GRAPH[u][v]["distance"] for u, v in e1.intersection(e2))
+                if candidate_alt != path_nodes and shared / max(total_dist_m, 1) * 100 <= 85.0:
+                    alt_nodes = candidate_alt
+                    alt_is_risk_avoidance = True
             except Exception:
                 pass
 
@@ -1334,7 +1380,7 @@ def api_find_route():
                 e1 = set(tuple(sorted([path_nodes[i], path_nodes[i+1]])) for i in range(len(path_nodes)-1))
                 e2 = set(tuple(sorted([candidate_alt[i], candidate_alt[i+1]])) for i in range(len(candidate_alt)-1))
                 shared = sum(ROAD_GRAPH[u][v]["distance"] for u, v in e1.intersection(e2))
-                if (shared / max(total_dist_m, 1)) * 100 <= 60.0:
+                if (shared / max(total_dist_m, 1)) * 100 <= 85.0:
                     alt_nodes = candidate_alt
             except Exception:
                 alt_nodes = None
@@ -1496,6 +1542,7 @@ def api_login():
     if needs_rehash:
         u["pw_hash"] = _hash_pw(pw)
         _save_users(users)
+    session.clear()
     session["user"] = {"email": email, "name": u["name"]}
     return jsonify({"status": "ok", "name": u["name"], "email": email})
 
@@ -1565,4 +1612,5 @@ def server_error(e):
     return jsonify({"error": "Internal server error"}), 500
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    debug = os.environ.get("FLASK_DEBUG", "false").strip().lower() in {"1", "true", "yes"}
+    app.run(debug=debug, port=int(os.environ.get("PORT", "5000")), host="0.0.0.0")

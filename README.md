@@ -24,6 +24,8 @@ It is a project decision-support demonstration. It does not provide live road co
 - `static/data/`: runtime GeoJSON, CSV/JSON metrics, transparent raster PNGs and their georeferencing manifest. The production app does not need Rasterio, GDAL, or the source GeoTIFFs.
 - `scripts/build_susceptibility_overlays.py`: reproducible build-time reprojection and masking of the four supplied GeoTIFFs.
 - `scripts/run_final_verification.py`: integration audit of the source rasters, GIS assets, APIs, 15 routes, route-risk calculations, source CSV/metrics and (when reachable) OSRM distance comparison.
+- `scripts/run_extended_route_audit.py`: audits 30 additional route pairs against actual OSM graph edges and the Chamoli boundary, including route exposure and alternatives.
+- `tests/test_final_features.py`: production health, blackspot provenance, out-of-district search and synthetic exposure-weighted route regression tests (`python -m unittest discover -s tests`).
 
 ## Data and GIS sources
 
@@ -95,7 +97,7 @@ The builder verifies that Member 1's final AHP map and class raster are pixel-id
 
 ## Accident and Random Forest methodology
 
-Accident statistics are annual aggregates supplied by Member 2, not road-level accident probabilities. No accident blackspot is drawn because the available inventory has no verified geographic coordinates. The RF metrics and feature importance are read from Member 2's supplied susceptibility-model outputs; no model training is run by this application. The reported spatial validation is five-fold `StratifiedGroupKFold` with connected 5 km spatial grouping and polygon grouping. It uses a small historical inventory (62 polygons), and its background samples are not confirmed landslide-free; results are experimental and inventory-dependent.
+Accident statistics are annual aggregates supplied by Member 2, not road-level accident probabilities. Member 2 also supplies two named/chainaged blackspot candidates in `chamoli_blackspots.csv`, but without coordinates or a chainage origin; these are surfaced through `/api/accidents` as unlocated candidates and are not plotted as points. The RF metrics and feature importance are read from Member 2's supplied susceptibility-model outputs; no model training is run by this application. The reported spatial validation is five-fold `StratifiedGroupKFold` with connected 5 km spatial grouping and polygon grouping. It uses a small historical inventory (62 polygons), and its background samples are not confirmed landslide-free; results are experimental and inventory-dependent.
 
 ## Testing
 
@@ -103,13 +105,30 @@ With a separate, hydrated GIS checkout available beside this repository:
 
 ```bash
 python scripts/run_final_verification.py --gis-root ../Safeyatra-chamoli
+python scripts/run_extended_route_audit.py
+python -m unittest discover -s tests -v
 ```
 
-The script audits source GeoTIFF metadata and hashes, displayed-raster pixel agreement, boundary clipping, all 5,948 segment IDs and class counts, the historical inventory, Flask APIs and 15 specified Chamoli routes. It checks that route polylines consist of real connected graph edges and independently recalculates distance-weighted route exposure and coverage. It compares three road distances with OSRM when that service is available. See `FINAL_TEST_REPORT.md` for the results from the audited build.
+The first script audits source GeoTIFF metadata and hashes, displayed-raster pixel agreement, boundary clipping, all 5,948 segment IDs and class counts, the historical inventory, Flask APIs and 15 specified Chamoli routes. It checks that route polylines consist of real connected graph edges and independently recalculates distance-weighted route exposure and coverage. The extended audit checks 30 more pairs, including route alternatives. The unit tests cover production configuration, readiness, search validation, sessions and risk-weighted routing. The first script needs a separate GIS checkout; the other two use committed app data. OSRM comparison runs only when the service is available. See `FINAL_TEST_REPORT.md` for results from the audited build.
+
+## HTTP API
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/healthz` | GET | Readiness check for the boundary and road graph. |
+| `/api/boundary`, `/api/roads`, `/api/road-exposure` | GET | Chamoli boundary, OSM road network and Member 2 exposure segments. |
+| `/api/landslide`, `/api/accidents`, `/api/combined-risk` | GET | Historical landslide polygons; accident FeatureCollection plus unlocated candidate inventory; composite layer status. No blackspot points are inferred. |
+| `/api/statistics`, `/api/analytics` | GET | Annual accident aggregates and supplied RF metrics/feature importance. |
+| `/api/search?q=...`, `/api/reverse-geocode?lat=...&lon=...` | GET | Boundary-checked local/external search and reverse lookup. External Nominatim results are filtered to the Chamoli polygon. |
+| `/api/find-route` | POST | JSON: `source_lat`, `source_lon`, `dest_lat`, `dest_lon`, optional `lambda` from 0 to 1.5. Returns graph-based distance and candidate route geometry, exposure coverage, warnings and snap distances. Endpoints outside Chamoli return HTTP 400. |
+
+Account demo endpoints are `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/save-place` and `/api/auth/log-search`. The current JSON-file account store is for single-instance demonstrations only.
 
 ## Deployment
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for production serving, configuration, operational checks and limitations.
+
+Additional project materials: [architecture](PROJECT_ARCHITECTURE.md), [data sources](DATA_SOURCES.md), [known limitations](KNOWN_LIMITATIONS.md), [user guide](USER_GUIDE.md), and [final verification report](FINAL_TEST_REPORT.md).
 
 ## Limitations and safe interpretation
 

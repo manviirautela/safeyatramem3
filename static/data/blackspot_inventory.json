@@ -1,0 +1,9 @@
+{
+  "source": "Member 2 member2_accidents/data/raw/chamoli_blackspots.csv and data/processed/blackspot_inventory.csv; see member2_accidents/reports/preliminary_accident_analysis.md",
+  "source_year": null,
+  "data_quality_note": "Two named candidate locations are documented, but neither source file supplies coordinates or the chainage origin/route geometry needed to place them precisely. These are not individual crash records.",
+  "candidates": [
+    {"road_name":"Nandprayag-Ghat Motor Road","location":"Kasba Ghat","chainage_km":18,"police_station":"Ghat","risk_observation":"Sharp curves and steep gradient","record_type":"Documented accident blackspot","latitude":null,"longitude":null,"coordinate_status":"unlocated","source_year":null,"accident_count":null},
+    {"road_name":"Chamoli-Sartoli Motor Road","location":"Sanaga Bend, Rangtoli","chainage_km":5,"police_station":"Chamoli","risk_observation":"Sharp curves and steep gradient","record_type":"Documented accident blackspot","latitude":null,"longitude":null,"coordinate_status":"unlocated","source_year":null,"accident_count":null}
+  ]
+}

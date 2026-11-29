@@ -16,13 +16,17 @@ python -m pip install -r requirements.txt gunicorn
 gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} app:app
 ```
 
-One worker is the conservative default: the app builds a 76k-node road graph and spatial index at startup and keeps them in memory. Startup takes several seconds. Additional workers each duplicate that memory. Configure the host's health check to request `/` or `/api/statistics` after startup.
+One worker is the conservative default: the app builds a 76k-node road graph and spatial index at startup and keeps them in memory. Startup takes several seconds. Additional workers each duplicate that memory. Configure the host's health check to request `/healthz` after startup.
+
+`Procfile` provides the generic WSGI start command. `render.yaml` is a free preview blueprint with a generated secret, HTTPS cookies and `/healthz` check. It does not create a service until you deploy the blueprint in your own Render account. The free tier is for preview use: it sleeps when idle, has 512 MB RAM and no persistent account storage. App data remains in committed static files, but registrations/saved places in `users.json` are ephemeral. For a durable public service, choose a paid instance with sufficient RAM and a database; do not treat this blueprint as production account hosting.
 
 ## Environment variables
 
 - `SECRET_KEY`: persistent, randomly generated secret for Flask sessions. Set in the host secret store; do not use the per-process development fallback in production.
 - `COOKIE_SECURE=true`: enable when the public app is served over HTTPS. HTTP-only and `SameSite=Lax` cookies are enabled by default.
 - `PORT`: service port, commonly supplied by the hosting platform.
+- `FLASK_DEBUG`: leave unset or `false` in production. The built-in server is not a production server.
+- `APP_ENV=production`: makes startup fail if `SECRET_KEY` is absent and enables secure cookies by default.
 
 Never commit `.env`, account records, access tokens or private keys. `users.json` is ignored by Git and created at runtime. The current file-backed login store is suitable only for a single-instance demonstration; replace it with a managed database and add account recovery/rate-limiting controls before public multi-instance use. Previous development history contained local account hashes; do not restore old account data, and arrange password resets for any real accounts that used those records.
 
@@ -41,7 +45,7 @@ From the app checkout, run `python -m pip install -r requirements-raster-build.t
 
 ## Verification after deployment
 
-1. Request `/`, `/api/statistics`, `/api/analytics`, `/api/road-exposure`, and `/api/landslide`.
+1. Request `/healthz`, `/`, `/api/statistics`, `/api/analytics`, `/api/road-exposure`, `/api/landslide`, and `/api/accidents`.
 2. Confirm all three raster images load from `/static/data/` and the manifest is served.
 3. Toggle each raster individually; check its corresponding legend and opacity control.
 4. Search and route between locations inside Chamoli. Requests outside the GADM polygon are rejected. Some pairs can return an explicit no-path error if the road graph lacks a connection.
@@ -54,3 +58,8 @@ From the app checkout, run `python -m pip install -r requirements-raster-build.t
 - Route susceptibility coverage can be incomplete; unknown edges remain distance-only for pathfinding and are explicitly reported. A lower-exposure label requires 100% coverage for both paths.
 - Historical accident statistics are annual aggregates; no blackspot points are shown without verified coordinates. Susceptibility is not a real-time forecast or a safety guarantee.
 - Nominatim and public OSM tiles are third-party services. Use a provider and follow its usage policy for public traffic.
+- The 2 documented blackspot inventory rows lack coordinates and a chainage reference origin. `/api/accidents` returns these records separately from the empty point FeatureCollection; no map markers or route alerts are inferred from them.
+
+## Hosting selection
+
+The project is prepared for a Python WSGI host but has not been deployed. Render documents a free web service with 512 MB RAM, but labels free instances as preview/testing and notes limitations; that small instance may be tight for the in-memory 76k-node graph. Railway's current public Free allowance is 0.5 GB RAM and 0.5 GB volume, while Hobby starts at $5/month with usage-based resources. Neither plan has been load-tested with this app; use a paid 1–2 GB class instance for a public demonstration if the measured memory requires it. Do not provision paid resources without the owner's approval. See current [Render free instance limits](https://render.com/docs/free), [Render compute plans](https://render.com/docs/compute-plans), and [Railway pricing](https://railway.com/pricing).

@@ -154,7 +154,7 @@ def run(gis_root: Path):
       def endpoint(path=path):
         t=time.perf_counter(); response=c.get(path); elapsed=(time.perf_counter()-t)*1000
         endpoint_data[path]={'status':response.status_code,'ms':round(elapsed,1),'bytes':len(response.data)}
-        unavailable_ok=path in ('/api/accidents','/api/combined-risk') and response.status_code==404 and (response.get_json() or {}).get('status')=='unavailable'
+        unavailable_ok=path in ('/api/accidents','/api/combined-risk') and ((response.status_code==404 and (response.get_json() or {}).get('status')=='unavailable') or (path=='/api/accidents' and response.status_code==200 and (response.get_json() or {}).get('status')=='documented_candidates_unlocated'))
         a.require(response.status_code==200 or unavailable_ok,f'{path}: HTTP {response.status_code}')
         return f"HTTP 200; {len(response.data):,} bytes; {elapsed:.1f} ms"
       a.check(f'Flask endpoint {path}',endpoint)

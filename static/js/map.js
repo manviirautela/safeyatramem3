@@ -17,6 +17,7 @@ const DEFAULT_ZOOM = 10;
 // Global map instance & layers
 let gMap = null;
 let leafletLayerControl = null;
+let documentedBlackspotCandidates = [];
 
 const mapLayers = {
   boundary: null,
@@ -113,7 +114,8 @@ function initSafeYatraMap() {
   gMap.on("overlayadd", (e) => {
     syncCheckboxWithLayer(e.layer, true);
     if (e.layer.getLayers().length === 0 && (e.layer === mapLayers.combined || e.layer === mapLayers.landslides || e.layer === mapLayers.accidents)) {
-      showLayerUnavailableToast("Dataset awaiting verified field survey inputs from teammates.");
+      if (e.layer === mapLayers.accidents) showBlackspotStatus();
+      else showLayerUnavailableToast("Dataset awaiting verified field survey inputs from teammates.");
     }
   });
 
@@ -179,7 +181,8 @@ function bindLayerToggle(elementId, layerGroup, layerName) {
   el.addEventListener("change", (e) => {
     if (e.target.checked) {
       if (layerGroup.getLayers().length === 0 && layerName) {
-        showLayerUnavailableToast(`${layerName} dataset for Chamoli is awaiting verified field survey inputs.`);
+        if (layerGroup === mapLayers.accidents) showBlackspotStatus();
+        else showLayerUnavailableToast(`${layerName} dataset for Chamoli is awaiting verified field survey inputs.`);
       }
       if (!gMap.hasLayer(layerGroup)) {
         gMap.addLayer(layerGroup);
@@ -402,6 +405,7 @@ async function loadAccidentsLayer() {
     const res = await fetch("/api/accidents");
     if (!res.ok) return;
     const data = await res.json();
+    documentedBlackspotCandidates = data.documented_candidates || [];
     if (data.status === "unavailable" || !data.features || data.features.length === 0) return;
 
     L.geoJSON(data, {
@@ -418,6 +422,14 @@ async function loadAccidentsLayer() {
     }).addTo(mapLayers.accidents);
   } catch (err) {
     console.warn("Accidents layer error:", err);
+  }
+}
+
+function showBlackspotStatus() {
+  if (documentedBlackspotCandidates.length) {
+    showLayerUnavailableToast(`${documentedBlackspotCandidates.length} documented blackspot candidates lack verified coordinates; no markers are plotted.`);
+  } else {
+    showLayerUnavailableToast("No verified Chamoli accident blackspot coordinates are available.");
   }
 }
 

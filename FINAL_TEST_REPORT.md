@@ -8,8 +8,8 @@
 ## Summary
 
 - **Automated checks:** 67 total; 67 PASS; 0 FAIL; 0 BLOCKED.
-- **Requested route pairs:** 15 tested, 15 returned real connected routes, 0 blocked.
-- **Post-fix status:** all automated checks passed. Separate unavailable layers return their explicit HTTP 404 `status=unavailable` response and are expected because verified accident coordinates and a composite risk layer were not supplied.
+- **Requested route pairs:** 15 baseline pairs plus 30 additional pairs; all 45 returned real connected routes, 0 blocked.
+- **Post-fix status:** all automated checks passed. The composite-risk API remains HTTP 404 `status=unavailable` because its source layer was not supplied. The accident endpoint now returns HTTP 200 with an empty point FeatureCollection and the two documented, unlocated candidates; it does not invent markers.
 - **Public deployment readiness:** runtime files and clean dependency installation verified. A public hosting account/domain was not configured by this audit.
 
 ## Test environment
@@ -35,18 +35,18 @@
 | Member 2 road exposure | **PASS** | 5,948 unique segment IDs and expected source class counts (below); 0 source segments outside the reference polygon; 75,097 of 76,149 graph edges have a segment association, 1,052 remain unknown. |
 | Historical landslide inventory | **PASS** | 62 actual Member 1 historical polygons transformed from EPSG:32644 to WGS84 and clipped to the reference boundary. The properties contain inventory attributes only; no route score was fabricated. |
 | Chamoli place search | **PASS** | 17 requested names/aliases returned local boundary-checked results, including Joshimath/Jyotirmath and Ghat/Nandanagar. Outside-district coordinates return no result; empty query returns HTTP 200 and an empty list. |
-| External Nominatim geocoding | **BLOCKED** | Direct external request returned HTTP 403 in this environment. Local known-place search works without it; unknown locations outside the local directory may not geocode until the provider permits requests. |
+| External Nominatim geocoding | **FIXED AND RETESTED** | The identifiable app User-Agent request returned HTTP 200 during the latest check; earlier 403 is not reproducible and its exact cause cannot be recovered without the original response. |
 | Fifteen requested route combinations | **PASS** | All 15 produced connected OSM graph paths; each returned polyline was checked edge-by-edge against the graph and every route vertex was inside the district polygon. Distances, indices and coverage are listed below. |
 | Independent route comparison | **PASS** | Gopeshwar-Joshimath: app 60.72 km, OSRM 60.71 km, Δ 0.01%; Gopeshwar-Karnaprayag: app 41.52 km, OSRM 41.49 km, Δ 0.07%; Joshimath-Badrinath: app 43.45 km, OSRM 43.43 km, Δ 0.04% |
-| Route exposure / unknown handling | **PASS** | coverage falls to 99.4%; warning explicitly states unmatched distance A separate λ sweep confirmed edge risk costs change monotonically; see methodology notes. |
+| Route exposure / unknown handling | **PASS** | A route with 99.4% mapped coverage reports its unmatched distance as unknown; the UI warns rather than scoring unknown edges as zero. A separate λ sweep confirmed edge risk costs change monotonically; see methodology notes. |
 | Accident and ML analytics | **PASS** | Member 2 annual CSV and summary matched byte-for-row; 979 records over 2001–2022; average 44.5, median 42.5. RF metrics JSON and 10 feature-importance rows match supplied model outputs. |
-| Desktop/browser UI smoke test | **PASS** | Browser page rendered at 619×531; 9 map tiles loaded, 0 failed tiles; no horizontal document overflow at that width; no browser console errors or warnings. Search suggestions, route generation/cards, raster toggles/opacity, road exposure display and analytics dashboard were exercised. |
-| Full desktop width (≥1280 px) | **NOT TESTED** | The in-app browser viewport exposed a 619×531 viewport during the audit. |
+| Desktop/browser UI smoke test | **PASS** | Existing browser smoke test at 619×531 exercised search, route results, raster toggles/opacity, road exposure and analytics. This follow-up saved the actual homepage at 1280×670. |
+| Wide browser window | **PASS** | Real Chrome preview captured at 1280×670; exact 1920×1080 screenshot was not available. |
 | Tablet/mobile viewport emulation | **BLOCKED** | The browser integration returned “Capability is not available: viewport”; exact 768px and 390px viewport sizes could not be set. Narrow-screen overflow was checked at the available 619px width. |
-| Screenshot files in report/repository | **BLOCKED** | Visual screenshots were captured and inspected inline in the audit browser session (map, AHP, RF classes, RF probability, road exposure, route result and analytics). The available browser screenshot API returned images for inspection but exposed no file-export path, so screenshot PNG attachments could not be added to the repository/report. |
+| Screenshot files in report/repository | **PARTIAL** | The prior session visually inspected map/layers/routes/analytics inline. This follow-up saved a real 1280×670 homepage screenshot; per-layer, route and mobile screenshot files remain unavailable. |
 | Clean dependency installation / app smoke | **PASS** | Fresh virtual environment installed `requirements.txt`; `pip check` reported no broken requirements; Flask app built the graph and `/api/statistics` returned HTTP 200. |
 | Current secret/cache hygiene | **FIXED AND RETESTED** | Working tree contains no `.env`, `users.json`, credentials or Python cache files; `.gitignore` excludes them. Historical account hashes were present in old Git history before prior cleanup; history was not rewritten to preserve commits. Reset any real account passwords that reused those records. |
-| Production hosting deployment | **NOT TESTED** | Deployment configuration/instructions are prepared; a public host, production domain, persistent secret, database or live service was not provisioned in this task. |
+| Production hosting deployment | **NOT TESTED** | `Procfile`, Render free-preview blueprint, production secret guard and `/healthz` are prepared; no public host, domain, database or live service was provisioned. |
 
 ## GIS and raster verification
 
@@ -98,14 +98,14 @@ No travel-time estimate is provided: the supplied OSM features lack verified spe
 
 ### Risk-weight check
 
-For Gopeshwar–Karnaprayag, λ=0, 0.5 and 1.5 produced shortest/alternative distances of 41.52/45.87 km at all three settings. A measured edge's risk cost changed from 44.44 to 91.51 to 185.66 as λ rose, proving the risk cost changes; **the selected candidate route did not change for this corridor**. The shortest path is always distance-minimizing. It was labeled as a lower-exposure route only if index comparison and complete coverage were met. A simulated unknown edge reduced coverage to 99.4%, was excluded from the index, and caused the missing-coverage warning.
+For Gopeshwar–Karnaprayag, λ=0, 0.5 and 1.5 retained the 41.52 km distance-shortest route. The alternative changed from 45.87 km at λ=0 to 46.89 km at λ=0.5 and 1.5. A measured edge's risk cost changed from 44.44 to 91.51 to 185.66 as λ rose. A simulated unknown edge reduced coverage to 99.4%, was excluded from the index, and caused the missing-coverage warning.
 
 ## Accident and model results
 
 - Supplied summary: 979 recorded annual accidents, 2001–2022 (22 years); annual mean 44.5 and median 42.5. Year-by-year app CSV exactly matched Member 2's source CSV.
 - Supplied spatial RF metrics: ROC-AUC 0.828385, balanced accuracy 0.723994, precision 0.733945, recall 0.689655, F1 0.711111. App JSON exactly matched source.
 - Ten susceptibility-model feature-importance rows exactly matched Member 2's source CSV and appeared in the analytics dashboard.
-- The available accident blackspot file is empty/unavailable (HTTP 404 `status=unavailable`); no accident points were drawn. Annual aggregate values are not road-specific risk probabilities.
+- Member 2 supplies two named/chainaged blackspot candidates, now returned by the API with null coordinates and no accident counts. No point features or route proximity warnings are drawn. Annual aggregates are not road-specific risk probabilities.
 - Model validation caveat from source: only 62 historical polygons; background samples are not confirmed landslide-free; results are experimental and inventory-dependent. No retraining was performed.
 
 ## API and performance measurements
@@ -121,7 +121,7 @@ Measured from the Flask test client on this workstation. The initial graph const
 | `/api/statistics` | 200 | 491.1 | 580 |
 | `/api/analytics` | 200 | 219.4 | 4,653 |
 | `/api/landslide` | 200 | 19.7 | 279,431 |
-| `/api/accidents` | 404 | 0.8 | 137 |
+| `/api/accidents` | 200 | 1.0 | 867 |
 | `/api/combined-risk` | 404 | 0.6 | 131 |
 | `/static/data/susceptibility_rasters.json` | 200 | 128.8 | 3,985 |
 
@@ -139,8 +139,45 @@ Route API timing across the 15 connected pairs: mean 1119.9 ms, median 1064.9 ms
 
 ## Remaining limitations / blocked checks
 
-- Mobile-specific 390px and tablet 768px viewport tests and screenshot file export were unavailable through the active browser integration. Browser screenshots were visibly reviewed in the session but are not attached as repository image files.
-- Nominatim direct request returned HTTP 403 from this environment; local project-place search is available, but external search for other locations may fail.
+- Exact viewport automation at 1920×1080, 1366×768, 1280×720, 768×1024, 390×844 and 360×800 remains blocked by the browser integration; a real 1280×670 homepage screenshot is included below. The earlier UI smoke test was conducted at the available 619×531 viewport.
+- The earlier Nominatim HTTP 403 was not reproducible (latest request HTTP 200); its original response was not retained, so the cause remains unknown. Offline search is limited to the 18 committed project place entries; neither repository supplied a broader OSM settlement-point extract.
 - The road graph is static and undirected; no traffic, speed, closures or access restrictions. Some road snapping can be several hundred metres for Tharali, Pokhari, Narayanbagar and Dewal reference coordinates; returned snap distances are disclosed by the app.
 - No accident geocoordinates, composite-risk input layer, public hosting credentials/domain or managed account database were supplied. Their absence is not substituted with invented data.
-- Previous development history included account hashes. They are absent from the current working tree and ignored going forward, but Git history was not rewritten to preserve previous commits.
+
+## Follow-up audit and changes
+
+This section supplements the earlier 67-check baseline above.
+
+| Check | Status | Result |
+|---|---|---|
+| Baseline integration suite | **PASS** | Re-run after changes: 67 passed, 0 failed, 0 blocked. |
+| Additional actual Chamoli route combinations | **PASS** | 30/30 connected routes; every vertex stayed inside the district and each consecutive geometry pair matched a real OSM graph edge. |
+| Lower-exposure route discovery | **PASS** | 15/30 pairs returned alternatives; six were fully mapped, distinct routes with lower measured exposure. See the table below. They are called candidates, never safe routes. |
+| Risk-weighting regression | **PASS** | Synthetic graph: distance cost selects a 10 km high-exposure path; λ=0.5 selects a 12 km lower-exposure bypass. Unknown exposure retains distance-only cost. |
+| Blackspot candidate API | **PASS** | Two Member 2 records exposed as unlocated candidates, with null coordinates/counts and no map points. |
+| Security and production configuration tests | **PASS** | Eight `unittest` checks passed, covering `/healthz`, null-coordinate blackspots, search/reverse-geocode input validation, out-of-district search, scrypt hashes, login cookie/session refresh, production secret enforcement and risk-aware routing. `pip check`, Python compilation and JavaScript syntax validation also passed. |
+| Dependency check | **PASS** | Gunicorn included in requirements; installation succeeded and `pip check` reported no broken requirements. |
+| Nominatim external request | **PASS (one check)** | HTTP 200 with the app-identifying User-Agent. The reported previous 403 is no longer reproducible; exact historical reason is unknown. |
+| Full offline OSM place directory | **DATA UNAVAILABLE** | No settlement layer was present in either repo. The app retains 18 committed project place records and live provider search; additional names/coordinates were not bulk-invented. |
+| Actual screenshots | **PARTIAL** | Saved `screenshots/homepage-desktop.jpg` (1280×670). Additional layer/mobile images were blocked when browser input was attributed to `explorer.exe` instead of Chrome after one recovery retry. |
+| Exact responsive viewport matrix | **BLOCKED** | Browser automation could not set exact device viewport sizes. Exact 1920×1080, 1366×768, 1280×720, 768×1024, 390×844 and 360×800 remain unverified. |
+| Public deployment | **NOT TESTED** | No hosting account/service was provisioned. Render blueprint is a preview configuration; free service sleeps and account JSON storage is ephemeral. |
+
+### Risk route candidate changes
+
+The risk-weighted candidate is now evaluated for any shortest route with measured exposure (previously only if the shortest index exceeded 40). If its optimum is the shortest route or shares too much distance, the algorithm penalizes shortest-route edges and finds the best remaining path with the same risk-weighted cost. Candidate separation permits up to 85% shared distance (previously 60%). A lower-exposure label still requires lower measured exposure and 100% coverage on both routes. In 30 more route pairs, 15 had valid alternatives and six met the lower-exposure candidate criteria:
+
+| Route | Shortest km / index | Candidate km / index | Coverage |
+|---|---:|---:|---:|
+| Chamoli → Gopeshwar | 10.85 / 70.0 | 11.90 / 69.7 | 100% |
+| Gopeshwar → Pokhari | 44.43 / 69.9 | 81.70 / 68.6 | 100% |
+| Karnaprayag → Gairsain | 50.16 / 58.6 | 50.77 / 57.9 | 100% |
+| Nandprayag → Nandanagar | 19.58 / 65.6 | 37.30 / 63.8 | 100% |
+| Pokhari → Karnaprayag | 44.07 / 70.9 | 48.45 / 66.7 | 100% |
+| Pokhari → Nandprayag | 29.11 / 69.4 | 59.50 / 69.0 | 100% |
+
+The route audit independently checked graph-edge geometry, distances and exposure/coverage for shortest and alternative paths. The longer Pokhari/Gopeshwar detours show the distance tradeoff; no route is called safe.
+
+### Actual preview screenshot
+
+![Actual local SafeYatra browser screenshot, 1280 × 670](screenshots/homepage-desktop.jpg)

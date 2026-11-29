@@ -1,0 +1,89 @@
+import unittest
+import networkx as nx
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import app as webapp
+
+
+class FinalFeatureTests(unittest.TestCase):
+  def test_health_endpoint_is_ready(self):
+    response = webapp.app.test_client().get("/healthz")
+    self.assertEqual(response.status_code, 200)
+    self.assertEqual(response.json["status"], "ok")
+
+
+  def test_blackspot_candidates_are_not_fabricated_into_points(self):
+    response = webapp.app.test_client().get("/api/accidents")
+    self.assertEqual(response.status_code, 200)
+    self.assertEqual(response.json["status"], "documented_candidates_unlocated")
+    self.assertEqual(response.json["features"], [])
+    candidates = response.json["documented_candidates"]
+    self.assertEqual(len(candidates), 2)
+    self.assertTrue(all(row["latitude"] is None and row["longitude"] is None for row in candidates))
+    self.assertTrue(all(row["accident_count"] is None for row in candidates))
+
+
+  def test_risk_weight_can_select_longer_lower_exposure_path(self):
+    graph = nx.Graph()
+    # Short route: 10 km at index 90. Longer bypass: 12 km at index 10.
+    graph.add_edge("s", "t", distance=10_000, risk_score=90)
+    graph.add_edge("s", "a", distance=6_000, risk_score=10)
+    graph.add_edge("a", "t", distance=6_000, risk_score=10)
+    for _, _, data in graph.edges(data=True):
+        data["distance_cost"] = webapp.risk_edge_cost(data["distance"], data["risk_score"], 0)
+        data["risk_cost"] = webapp.risk_edge_cost(data["distance"], data["risk_score"], 0.5)
+    self.assertEqual(nx.dijkstra_path(graph, "s", "t", weight="distance_cost"), ["s", "t"])
+    self.assertEqual(nx.dijkstra_path(graph, "s", "t", weight="risk_cost"), ["s", "a", "t"])
+    self.assertEqual(webapp.risk_edge_cost(1_000, None, 1.5), 1_000)
+
+
+  def test_location_search_rejects_out_of_district_coordinate(self):
+    response = webapp.app.test_client().get("/api/search?q=29.6433%2C79.4322")
+    self.assertEqual(response.status_code, 200)
+    self.assertEqual(response.json, [])
+
+  def test_geocoding_input_validation(self):
+    client=webapp.app.test_client()
+    self.assertEqual(client.get('/api/search?q='+('x'*121)).status_code,400)
+    self.assertEqual(client.get('/api/reverse-geocode?lat=nan&lon=79.3').status_code,400)
+    self.assertEqual(client.get('/api/reverse-geocode?lat=30.4&lon=200').status_code,400)
+
+  def test_password_hashing_uses_scrypt(self):
+    encoded = webapp._hash_pw("demonstration-password")
+    self.assertTrue(encoded.startswith("scrypt:"))
+    self.assertEqual(webapp._verify_pw("demonstration-password", encoded), (True, False))
+    self.assertEqual(webapp._verify_pw("incorrect", encoded), (False, False))
+
+  def test_login_session_cookie_flags_and_session_refresh(self):
+    original = webapp.USERS_FILE
+    with tempfile.TemporaryDirectory() as folder:
+      try:
+        webapp.USERS_FILE = Path(folder) / "users.json"
+        webapp.USERS_FILE.write_text(json.dumps({"member@example.test": {"name":"Member","pw_hash":webapp._hash_pw("password-123")}}),encoding="utf-8")
+        client = webapp.app.test_client()
+        with client.session_transaction() as sess:
+          sess["prelogin"] = "stale"
+        response = client.post("/api/auth/login",json={"email":"member@example.test","password":"password-123"})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(client.get("/api/auth/me").json["email"],"member@example.test")
+        cookie=response.headers.get("Set-Cookie","").lower()
+        self.assertIn("httponly",cookie)
+        self.assertIn("samesite=lax",cookie)
+        with client.session_transaction() as sess: self.assertNotIn("prelogin",sess)
+      finally:
+        webapp.USERS_FILE = original
+
+  def test_production_requires_environment_secret(self):
+    env=os.environ.copy(); env["APP_ENV"]="production"; env.pop("SECRET_KEY",None)
+    result=subprocess.run([sys.executable,"-c","import app"],cwd=webapp.BASE_DIR,env=env,capture_output=True,text=True)
+    self.assertNotEqual(result.returncode,0)
+    self.assertIn("SECRET_KEY must be configured",result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
