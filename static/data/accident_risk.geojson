@@ -1,8 +1,202 @@
 {
-  "_note": "Chamoli risk dataset not available yet. Awaiting verified police/MoRTH accident records from project team.",
-  "status": "unavailable",
+  "type": "FeatureCollection",
+  "name": "Chamoli official identified blackspot corridors",
   "district": "Chamoli",
   "state": "Uttarakhand",
-  "type": "FeatureCollection",
-  "features": []
+  "features": [
+    {
+      "type": "Feature",
+      "id": "PWD-CHAMOLI-KASBA-GHAT-2017",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            79.44151069557074,
+            30.26299704382999
+          ],
+          [
+            79.44155,
+            30.26283
+          ],
+          [
+            79.44154,
+            30.26271
+          ],
+          [
+            79.44161,
+            30.262569999999997
+          ],
+          [
+            79.44183,
+            30.262499999999996
+          ],
+          [
+            79.44196,
+            30.262380000000004
+          ],
+          [
+            79.44213,
+            30.26217
+          ],
+          [
+            79.44229,
+            30.262099999999997
+          ],
+          [
+            79.44248,
+            30.262049999999988
+          ],
+          [
+            79.4426,
+            30.261989999999994
+          ],
+          [
+            79.44278,
+            30.261880000000012
+          ],
+          [
+            79.44294,
+            30.261820000000004
+          ],
+          [
+            79.44309,
+            30.261760000000006
+          ],
+          [
+            79.44324,
+            30.261679999999995
+          ],
+          [
+            79.44339,
+            30.261639999999996
+          ],
+          [
+            79.44351,
+            30.261650000000003
+          ],
+          [
+            79.4436,
+            30.26166
+          ],
+          [
+            79.44373,
+            30.261669999999995
+          ],
+          [
+            79.44385,
+            30.26172
+          ],
+          [
+            79.44392,
+            30.261809999999993
+          ],
+          [
+            79.44404,
+            30.261879999999998
+          ],
+          [
+            79.44428,
+            30.26185
+          ],
+          [
+            79.44449,
+            30.261809999999993
+          ],
+          [
+            79.44471,
+            30.261759999999995
+          ],
+          [
+            79.44484,
+            30.261679999999995
+          ],
+          [
+            79.44495000000002,
+            30.261619999999994
+          ],
+          [
+            79.44508,
+            30.261609999999987
+          ],
+          [
+            79.4452,
+            30.26174
+          ],
+          [
+            79.44530000000002,
+            30.2618
+          ],
+          [
+            79.44543,
+            30.2618
+          ],
+          [
+            79.44563,
+            30.261829999999996
+          ],
+          [
+            79.44582,
+            30.261880000000005
+          ],
+          [
+            79.446,
+            30.261950000000002
+          ],
+          [
+            79.44622,
+            30.261970000000005
+          ],
+          [
+            79.44642,
+            30.261929999999992
+          ],
+          [
+            79.44655,
+            30.261690000000005
+          ],
+          [
+            79.44666,
+            30.261450000000004
+          ],
+          [
+            79.44661,
+            30.26107
+          ],
+          [
+            79.44661,
+            30.260890000000003
+          ],
+          [
+            79.44647,
+            30.260689999999986
+          ],
+          [
+            79.44641,
+            30.26047000000001
+          ],
+          [
+            79.44641000000566,
+            30.26042104841166
+          ]
+        ]
+      },
+      "properties": {
+        "id": "PWD-CHAMOLI-KASBA-GHAT-2017",
+        "name": "Kasba Ghat blackspot section",
+        "road_name": "Nandprayag–Ghat Motor Road",
+        "chainage_km": "17.000–17.750",
+        "section_length_m": 750,
+        "record_type": "Officially identified blackspot road section",
+        "hazard_description": "Sharp bends and steep gradient",
+        "source_years": "2013–2016 accident data; PWD site inspection 2017-02-18",
+        "geometry_status": "approximate_chainage_on_OSM_route",
+        "geometry_method": "PWD chainage interval projected along app Nandprayag-to-Ghat OSM route after its 255 m NH7 connector; not a surveyed PWD centerline",
+        "accident_count": null,
+        "risk_score": null,
+        "source_url": "https://cdnbbsr.s3waas.gov.in/s31e0a84051e6a4a7381473328f43c4884/uploads/2025/05/202505081831439741.pdf",
+        "source_detail": "Identified Black Spots (PWD Uttarakhand), Kasba Ghat row gives ODR chainage 17.000–17.750 km and notes completed mitigation.",
+        "coordinate_order": "[longitude, latitude]"
+      }
+    }
+  ]
 }

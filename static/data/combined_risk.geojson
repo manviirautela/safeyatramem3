@@ -1,8 +1,8 @@
 {
-  "_note": "Chamoli risk dataset not available yet. Multi-criteria combined risk calculation requires verified road hazard survey.",
+  "type": "FeatureCollection",
   "status": "unavailable",
   "district": "Chamoli",
   "state": "Uttarakhand",
-  "type": "FeatureCollection",
-  "features": []
+  "features": [],
+  "_note": "No combined score is published: 5,948 road segments have landslide exposure only, and the project contains no geocoded crashes or road-linked accident counts. Annual district totals cannot be joined to road segments."
 }

@@ -122,8 +122,15 @@
       <ul>
         <li>Coordinates and geometries are sourced from verified OpenStreetMap and official administrative records.</li>
         <li>Locations outside Chamoli District are identified through rigorous point-in-polygon validation via <code>Shapely</code>.</li>
-        <li>Where specific hazard survey records (landslides, accident blackspots) are awaiting team survey submission, the platform displays an explicit status rather than presenting synthetic records as factual.</li>
+        <li>The Kasba Ghat blackspot is displayed as an approximate PWD-chainage section along OSM geometry; Sanaga Bend/Rangtoli is documented but unmapped because its official PWD GIS coordinate is a placeholder. Neither record is treated as a crash point or given a fabricated count.</li>
       </ul>
+    </div>
+
+    <div class="card">
+      <h2><i class="fa-solid fa-circle-info"></i> Combined Road Risk Methodology Limitation</h2>
+      <p>
+        Safe Yatra does not publish a combined road-risk score. Member 2's 5,948 road segments contain landslide exposure only. Available accident statistics are annual district aggregates, and the two PWD blackspots are identified road sections without geocoded crash counts or road-segment identifiers. The road-linked accident feature and road-condition tables contain no observations. Without a defensible spatial join and measured road-level accident values, choosing combination weights would be arbitrary. The map and routing engine therefore retain the landslide exposure layer independently.
+      </p>
     </div>
   </main>
 </body>

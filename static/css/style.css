@@ -989,6 +989,17 @@ input[type="range"] {
   gap: 6px;
 }
 
+.raster-layer-item { display: block; cursor: default; }
+.raster-layer-item > label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.raster-opacity { display: flex; align-items: center; gap: 8px; margin: 7px 0 2px 24px; font-size: 11px; color: var(--g-text-secondary); }
+.raster-opacity input { flex: 1; min-width: 70px; accent-color: var(--g-blue); }
+.raster-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin: 8px 0 0 24px; font-size: 10px; color: var(--g-text-secondary); }
+.raster-legend > b { grid-column: 1 / -1; font-size: 11px; color: var(--g-text); margin-bottom: 2px; }
+.raster-legend > span:not(.probability-gradient):not(.legend-range) { display: flex; align-items: center; gap: 5px; }
+.raster-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: 0 0 auto; }
+.probability-gradient { grid-column: 1 / -1; height: 9px; border-radius: 6px; background: linear-gradient(90deg,#1b873f,#57bb8a,#f9ab00,#e37400,#b31412); }
+.legend-range { display: flex; justify-content: space-between; grid-column: 1 / -1; }
+
 .layer-desc {
   font-size: 11px;
   color: var(--g-text-secondary);

@@ -1,0 +1,64 @@
+{
+  "base_url": "http://127.0.0.1:5001",
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000,
+      "overflow": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "bodyScroll": 1440
+      },
+      "no_horizontal_overflow": true,
+      "susceptibility_controls": "pass"
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "height": 1024,
+      "overflow": {
+        "width": 768,
+        "scrollWidth": 768,
+        "bodyScroll": 768
+      },
+      "no_horizontal_overflow": true,
+      "susceptibility_controls": "pass"
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844,
+      "overflow": {
+        "width": 390,
+        "scrollWidth": 390,
+        "bodyScroll": 390
+      },
+      "no_horizontal_overflow": true,
+      "susceptibility_controls": "pass"
+    }
+  ],
+  "screenshots": [
+    "screenshots/final/desktop-layers.png",
+    "screenshots/final/desktop-layers-and-exposure.png",
+    "screenshots/final/desktop-analytics.png",
+    "screenshots/final/desktop-risk-methodology.png",
+    "screenshots/final/desktop-route-comparison.png",
+    "screenshots/final/desktop-accident-blackspots.png",
+    "screenshots/final/desktop-kasba-blackspot-popup.png",
+    "screenshots/final/desktop-kasba-route-warning.png",
+    "screenshots/final/tablet-layers.png",
+    "screenshots/final/mobile-layers.png"
+  ],
+  "browser_errors": [],
+  "route_example": {
+    "source": "Pokhari",
+    "destination": "Karnaprayag",
+    "shortest": "44.07 km",
+    "alternative": "48.45 km"
+  },
+  "blackspot_popup": "Kasba Ghat blackspot section\nOfficially Identified Road Section\nApproximate chainage corridor\nAccident count:\nNot supplied (section record, not crash-level data)\nPWD chainage:\n17.000\u201317.750 km\nSource period:\n2013\u20132016 accident data; PWD site inspection 2017-02-18\nIdentified Factor:\nSharp bends and steep gradient\nApproximate map alignment along OSM road geometry; not a surveyed crash coordinate.\nOpen Uttarakhand PWD source\nStart\nDest",
+  "kasba_warning_visible": true,
+  "all_responsive_pass": true,
+  "all_layers_toggled": true
+}

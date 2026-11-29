@@ -1,0 +1,45 @@
+{
+  "source": "Member 2 chamoli_blackspots.csv and accident reports, cross-checked against the Uttarakhand PWD identified blackspots report and PWD road GIS.",
+  "source_url": "https://cdnbbsr.s3waas.gov.in/s31e0a84051e6a4a7381473328f43c4884/uploads/2025/05/202505081831439741.pdf",
+  "data_quality_note": "PWD verifies two identified sections. Kasba Ghat has an official chainage range mapped approximately along the app OSM route. The Sanaga Bend record has road/chainage details but the PWD GIS coordinate is the placeholder 30,79, so it is not plotted. These are blackspot sections, not individual geocoded crashes or counts.",
+  "candidates": [
+    {
+      "id": "PWD-CHAMOLI-KASBA-GHAT-2017",
+      "road_name": "Nandprayag-Ghat Motor Road",
+      "location": "Kasba Ghat",
+      "chainage_km": 18,
+      "official_chainage_start_km": 17.0,
+      "official_chainage_end_km": 17.75,
+      "police_station": "Ghat",
+      "risk_observation": "Sharp bends and steep gradient",
+      "record_type": "Officially identified blackspot road section",
+      "latitude": null,
+      "longitude": null,
+      "coordinate_status": "approximate_route_linear_reference",
+      "source_year": "2013-2016 accident data; inspected 2017-02-18",
+      "mitigation": "PWD report states short-term caution board/parapet/crash barrier and long-term hillside cutting were completed.",
+      "source_url": "https://cdnbbsr.s3waas.gov.in/s31e0a84051e6a4a7381473328f43c4884/uploads/2025/05/202505081831439741.pdf",
+      "accident_count": null
+    },
+    {
+      "id": "PWD-CHAMOLI-SANAGA-RANGTOLI",
+      "road_name": "Chamoli Harmani Rangtoli Lasi Motor Road (PWD road ID 1877; Member 2 label: Chamoli-Sartoli Motor Road)",
+      "location": "Sanaga Bend, Rangtoli",
+      "chainage_km": 5,
+      "official_chainage_start_km": 4.15,
+      "official_chainage_end_km": 4.2,
+      "police_station": "Chamoli",
+      "risk_observation": "Sharp bend and steep gradient",
+      "record_type": "Officially identified blackspot road section",
+      "latitude": null,
+      "longitude": null,
+      "coordinate_status": "unlocated_official_placeholder_coordinate",
+      "official_gis_coordinate": [30.0, 79.0],
+      "official_gis_coordinate_note": "PWD live GIS reports 30.000000,79.000000; this is not a usable site coordinate.",
+      "source_url": "https://pwduk.in/im/features/index?ee_office_id=8",
+      "source_year": "2013-2016 accident data; PWD GIS record dated 2024-01-22",
+      "mitigation": "PWD record indicates short-term measure done; road safety audit listed.",
+      "accident_count": null
+    }
+  ]
+}

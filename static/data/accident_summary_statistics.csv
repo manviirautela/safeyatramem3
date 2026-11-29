@@ -1,0 +1,2 @@
+start_year,end_year,total_years,total_accidents,average_accidents,median_accidents,highest_year,highest_accidents,lowest_year,lowest_accidents,invalid_rows_removed
+2001,2022,22,979,44.5,42.5,2013,69,2008,24,0

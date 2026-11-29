@@ -1,0 +1,20 @@
+{
+  "model": "Random Forest Classifier",
+  "validation": "5-fold StratifiedGroupKFold with connected 5 km spatial groups and polygon grouping",
+  "sample_count": 1180,
+  "positive_samples": 580,
+  "background_samples": 600,
+  "spatial_groups": 264,
+  "roc_auc": 0.8283850574712643,
+  "pr_auc": 0.7777582438132908,
+  "balanced_accuracy": 0.7239942528735632,
+  "precision": 0.7339449541284404,
+  "recall": 0.6896551724137931,
+  "f1": 0.7111111111111111,
+  "true_negative": 455,
+  "false_positive": 145,
+  "false_negative": 180,
+  "true_positive": 400,
+  "threshold": 0.5,
+  "important_limitation": "Only 62 historical inventory polygons are available. Background samples are not confirmed landslide-free. Results are experimental and inventory-dependent."
+}

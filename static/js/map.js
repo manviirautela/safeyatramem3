@@ -17,11 +17,16 @@ const DEFAULT_ZOOM = 10;
 // Global map instance & layers
 let gMap = null;
 let leafletLayerControl = null;
+let documentedBlackspotCandidates = [];
+let blackspotLayerMessage = "Officially documented blackspot sections. One approximate corridor is mapped; one lacks usable coordinates.";
 
 const mapLayers = {
   boundary: null,
   roads: null,
-  combined: null,
+  exposure: null,
+  ahp: null,
+  rf: null,
+  rfProbability: null,
   landslides: null,
   accidents: null,
   searchMarker: null
@@ -74,14 +79,18 @@ function initSafeYatraMap() {
   // Initialize Layer Groups
   mapLayers.boundary = L.layerGroup().addTo(gMap);
   mapLayers.roads = L.layerGroup().addTo(gMap);
-  mapLayers.combined = L.layerGroup();
+  mapLayers.exposure = L.layerGroup();
+  mapLayers.ahp = L.layerGroup();
+  mapLayers.rf = L.layerGroup();
+  mapLayers.rfProbability = L.layerGroup();
   mapLayers.landslides = L.layerGroup();
   mapLayers.accidents = L.layerGroup();
 
   // Load GIS Datasets asynchronously
   loadBoundaryLayer();
   loadRoadsLayer();
-  loadCombinedRiskLayer();
+  loadRoadExposureLayer();
+  loadSusceptibilityLayers();
   loadLandslidesLayer();
   loadAccidentsLayer();
 
@@ -89,7 +98,10 @@ function initSafeYatraMap() {
   const overlayMaps = {
     '<i class="fa-solid fa-draw-polygon" style="color:#673ab7;width:18px;"></i> Chamoli Boundary': mapLayers.boundary,
     '<i class="fa-solid fa-road" style="color:#1a73e8;width:18px;"></i> Roads Network (OSM)': mapLayers.roads,
-    '<i class="fa-solid fa-chart-line" style="color:#6c3483;width:18px;"></i> Combined Road Risk': mapLayers.combined,
+    '<i class="fa-solid fa-mountain" style="color:#e37400;width:18px;"></i> Member 2 Road Exposure': mapLayers.exposure,
+    '<i class="fa-solid fa-layer-group" style="color:#673ab7;width:18px;"></i> Member 1 AHP susceptibility': mapLayers.ahp,
+    '<i class="fa-solid fa-tree" style="color:#00897b;width:18px;"></i> Member 2 RF susceptibility classes': mapLayers.rf,
+    '<i class="fa-solid fa-chart-area" style="color:#d93025;width:18px;"></i> Member 2 RF susceptibility probability': mapLayers.rfProbability,
     '<i class="fa-solid fa-mountain" style="color:#ea8600;width:18px;"></i> Landslide Zones': mapLayers.landslides,
     '<i class="fa-solid fa-triangle-exclamation" style="color:#b31412;width:18px;"></i> Accident Blackspots': mapLayers.accidents
   };
@@ -98,8 +110,9 @@ function initSafeYatraMap() {
   // Two-way synchronization between Leaflet Layer Control and Side Panel Checkboxes
   gMap.on("overlayadd", (e) => {
     syncCheckboxWithLayer(e.layer, true);
-    if (e.layer.getLayers().length === 0 && (e.layer === mapLayers.combined || e.layer === mapLayers.landslides || e.layer === mapLayers.accidents)) {
-      showLayerUnavailableToast("Dataset awaiting verified field survey inputs from teammates.");
+    if (e.layer.getLayers().length === 0 && (e.layer === mapLayers.landslides || e.layer === mapLayers.accidents)) {
+      if (e.layer === mapLayers.accidents) showBlackspotStatus();
+      else showLayerUnavailableToast("Historical landslide inventory is unavailable.");
     }
   });
 
@@ -121,7 +134,19 @@ function initSafeYatraMap() {
   // Bind Side Panel Layer Checkbox Toggles
   bindLayerToggle("chkLayerBoundary", mapLayers.boundary);
   bindLayerToggle("chkLayerRoads", mapLayers.roads);
-  bindLayerToggle("chkLayerCombined", mapLayers.combined, "Combined risk");
+  bindLayerToggle("chkLayerExposure", mapLayers.exposure);
+  bindLayerToggle("chkLayerAHP", mapLayers.ahp);
+  bindLayerToggle("chkLayerRF", mapLayers.rf);
+  bindLayerToggle("chkLayerRFProbability", mapLayers.rfProbability);
+  ["AHP", "RF", "RFProbability"].forEach((key) => {
+    const control = document.getElementById(`opacity${key}`);
+    if (control) control.addEventListener("input", () => {
+      const layer = key === "AHP" ? mapLayers.ahp : key === "RF" ? mapLayers.rf : mapLayers.rfProbability;
+      layer.eachLayer((item) => item.setOpacity(Number(control.value) / 100));
+      const label = document.getElementById(`opacity${key}Value`);
+      if (label) label.textContent = `${control.value}%`;
+    });
+  });
   bindLayerToggle("chkLayerLandslides", mapLayers.landslides, "Landslide");
   bindLayerToggle("chkLayerAccidents", mapLayers.accidents, "Accident");
 }
@@ -130,7 +155,10 @@ function syncCheckboxWithLayer(layer, isChecked) {
   let chkId = null;
   if (layer === mapLayers.boundary) chkId = "chkLayerBoundary";
   else if (layer === mapLayers.roads) chkId = "chkLayerRoads";
-  else if (layer === mapLayers.combined) chkId = "chkLayerCombined";
+  else if (layer === mapLayers.exposure) chkId = "chkLayerExposure";
+  else if (layer === mapLayers.ahp) chkId = "chkLayerAHP";
+  else if (layer === mapLayers.rf) chkId = "chkLayerRF";
+  else if (layer === mapLayers.rfProbability) chkId = "chkLayerRFProbability";
   else if (layer === mapLayers.landslides) chkId = "chkLayerLandslides";
   else if (layer === mapLayers.accidents) chkId = "chkLayerAccidents";
 
@@ -148,7 +176,8 @@ function bindLayerToggle(elementId, layerGroup, layerName) {
   el.addEventListener("change", (e) => {
     if (e.target.checked) {
       if (layerGroup.getLayers().length === 0 && layerName) {
-        showLayerUnavailableToast(`${layerName} dataset for Chamoli is awaiting verified field survey inputs.`);
+        if (layerGroup === mapLayers.accidents) showBlackspotStatus();
+        else showLayerUnavailableToast(`${layerName} dataset for Chamoli is awaiting verified field survey inputs.`);
       }
       if (!gMap.hasLayer(layerGroup)) {
         gMap.addLayer(layerGroup);
@@ -269,31 +298,42 @@ async function loadRoadsLayer() {
   }
 }
 
-// ── 3. Combined Multi-Criteria Road Risk Layer ─────────────────────────────
-async function loadCombinedRiskLayer() {
+async function loadRoadExposureLayer() {
   try {
-    const res = await fetch("/api/combined-risk");
+    const res = await fetch("/api/road-exposure");
     if (!res.ok) return;
     const data = await res.json();
-    if (data.status === "unavailable" || !data.features || data.features.length === 0) return;
-
     L.geoJSON(data, {
       style: (feat) => {
-        let rawScore = feat.properties?.risk_score ?? 50;
-        let normScore = rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore);
-        return {
-          color: getRiskColor(normScore),
-          weight: 4.5,
-          opacity: 0.85
-        };
+        const cls = feat.properties?.landslide_exposure || "";
+        const color = /very high/i.test(cls) ? "#b31412" : /high/i.test(cls) ? "#e37400" : /moderate/i.test(cls) ? "#f9ab00" : /low/i.test(cls) ? "#57bb8a" : "#1b873f";
+        return { color, weight: 3.5, opacity: 0.9 };
       },
       onEachFeature: (feat, layer) => {
-        layer.bindPopup((e) => createCombinedRiskPopupHtml(feat, e.latlng), { maxWidth: 300 });
+        const p = feat.properties || {};
+        const safe = (v) => escapePopupStr(v == null ? "Not reported" : v);
+        layer.bindPopup(`<b>${safe(p.name || p.highway || "Road segment")}</b><br>Exposure: ${safe(p.landslide_exposure)}<br>Mean susceptibility class: ${safe(p.mean_susc)} / 5<br>High/very high pixels: ${safe(p.pct_high_vhigh)}%<br>Segment length: ${safe(p.length_m)} m<br><small>Member 2 overlay · OSM way ${safe(p.osm_id)}</small>`);
       }
-    }).addTo(mapLayers.combined);
-  } catch (err) {
-    console.warn("Combined risk layer error:", err);
-  }
+    }).addTo(mapLayers.exposure);
+  } catch (err) { console.warn("Road exposure layer error:", err); }
+}
+
+async function loadSusceptibilityLayers() {
+  try {
+    const response = await fetch("/static/data/susceptibility_rasters.json");
+    if (!response.ok) throw new Error("Raster metadata is unavailable");
+    const manifest = await response.json();
+    const add = (group, filename, opacity) => {
+      const meta = manifest[filename];
+      if (!meta) return;
+      const b = meta.leaflet_bounds;
+      const image = L.imageOverlay(`/static/data/${filename}`, [[b.south, b.west], [b.north, b.east]], { opacity, interactive: true, alt: filename, className: "susceptibility-raster-overlay" });
+      group.addLayer(image);
+    };
+    add(mapLayers.ahp, "ahp_susceptibility_classes.png", 0.8);
+    add(mapLayers.rf, "rf_susceptibility_classes.png", 0.8);
+    add(mapLayers.rfProbability, "rf_susceptibility_probability.png", 0.75);
+  } catch (err) { console.error("Susceptibility raster layer load error:", err); }
 }
 
 // ── 4. Landslide Hazard Zones & Points ─────────────────────────────────────
@@ -333,9 +373,12 @@ async function loadAccidentsLayer() {
     const res = await fetch("/api/accidents");
     if (!res.ok) return;
     const data = await res.json();
+    documentedBlackspotCandidates = data.documented_candidates || [];
+    blackspotLayerMessage = data.message || blackspotLayerMessage;
     if (data.status === "unavailable" || !data.features || data.features.length === 0) return;
 
     L.geoJSON(data, {
+      style: () => ({ color: "#b31412", weight: 7, opacity: 0.9, lineCap: "round" }),
       pointToLayer: (feat, latlng) => L.circleMarker(latlng, {
         radius: 8,
         fillColor: "#d93025",
@@ -350,6 +393,10 @@ async function loadAccidentsLayer() {
   } catch (err) {
     console.warn("Accidents layer error:", err);
   }
+}
+
+function showBlackspotStatus() {
+  showLayerUnavailableToast(blackspotLayerMessage);
 }
 
 // ── Popup HTML Builders ───────────────────────────────────────────────────
@@ -421,13 +468,18 @@ function createRoadPopupHtml(feat, latlng) {
 
 function createLandslidePopupHtml(feat, latlng) {
   const p = feat.properties || {};
-  const name = p.name || p.zone_name || p.location || "Landslide Hazard Zone";
-  const susceptibility = p.susceptibility || p.hazard_level || p.severity || "Moderate";
-  const trigger = p.trigger || p.cause || "Heavy Precipitation / Steep Slope";
-  const history = p.recent_history || p.last_event || "Monsoon Active";
+  const name = p.landslide_name || p.name || p.zone_name || p.location || `Historical landslide record ${p.source_fid ?? ""}`;
   const lat = latlng ? latlng.lat.toFixed(5) : "";
   const lon = latlng ? latlng.lng.toFixed(5) : "";
   const safeName = escapePopupStr(name).replace(/'/g, "\\'");
+  const details = [
+    ["Inventory area", p.area_m2 != null ? `${Number(p.area_m2).toLocaleString()} m²` : null],
+    ["Lithology", p.lithology],
+    ["Land cover", p.land_cover],
+    ["Recorded trigger", p.triggered_by],
+    ["Nearby feature", p.near_to],
+    ["Fault", p.fault]
+  ].filter(([, value]) => value != null && value !== "");
 
   return `
     <div class="safe-yatra-feature-popup">
@@ -435,22 +487,10 @@ function createLandslidePopupHtml(feat, latlng) {
         <i class="fa-solid fa-mountain popup-type-icon" style="color:#ea8600;"></i>
         <div class="popup-header-text">
           <h4 class="popup-title">${escapePopupStr(name)}</h4>
-          <span class="popup-sub">Geological Landslide Susceptibility</span>
+          <span class="popup-sub">Historical landslide inventory · Member 1</span>
         </div>
       </div>
-      <div class="popup-risk-badge" style="background:#ea8600;">
-        <i class="fa-solid fa-triangle-exclamation"></i> Susceptibility: ${escapePopupStr(susceptibility)}
-      </div>
-      <div class="popup-meta-grid">
-        <div class="popup-meta-row">
-          <span class="popup-meta-label">Primary Factor:</span>
-          <span class="popup-meta-val">${escapePopupStr(trigger)}</span>
-        </div>
-        <div class="popup-meta-row">
-          <span class="popup-meta-label">Event Record:</span>
-          <span class="popup-meta-val">${escapePopupStr(history)}</span>
-        </div>
-      </div>
+      <div class="popup-meta-grid">${details.map(([label, value]) => `<div class="popup-meta-row"><span class="popup-meta-label">${escapePopupStr(label)}:</span><span class="popup-meta-val">${escapePopupStr(value)}</span></div>`).join("")}</div>
       ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
       <div class="popup-actions-row">
         <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">
@@ -467,9 +507,9 @@ function createLandslidePopupHtml(feat, latlng) {
 function createAccidentPopupHtml(feat, latlng) {
   const p = feat.properties || {};
   const name = p.name || p.location || p.blackspot_name || "Accident Blackspot";
-  const severity = p.severity || p.classification || "High Risk Spot";
-  const incidents = p.incidents || p.accident_count || "Recorded in Registry";
-  const roadDefect = p.factor || p.geometry_hazard || "Sharp Curve / Blind Turn";
+  const geometryStatus = p.geometry_status === "approximate_chainage_on_OSM_route" ? "Approximate chainage corridor" : "Officially identified section";
+  const incidents = p.accident_count == null ? "Not supplied (section record, not crash-level data)" : `${p.accident_count} recorded incidents`;
+  const roadDefect = p.hazard_description || "Not specified in source record";
   const lat = latlng ? latlng.lat.toFixed(5) : "";
   const lon = latlng ? latlng.lng.toFixed(5) : "";
   const safeName = escapePopupStr(name).replace(/'/g, "\\'");
@@ -480,65 +520,32 @@ function createAccidentPopupHtml(feat, latlng) {
         <i class="fa-solid fa-triangle-exclamation popup-type-icon" style="color:#d93025;"></i>
         <div class="popup-header-text">
           <h4 class="popup-title">${escapePopupStr(name)}</h4>
-          <span class="popup-sub">Traffic Safety Blackspot</span>
+          <span class="popup-sub">Officially identified road section</span>
         </div>
       </div>
       <div class="popup-risk-badge" style="background:#d93025;">
-        <i class="fa-solid fa-circle-exclamation"></i> Severity: ${escapePopupStr(severity)}
+        <i class="fa-solid fa-circle-exclamation"></i> ${escapePopupStr(geometryStatus)}
       </div>
       <div class="popup-meta-grid">
         <div class="popup-meta-row">
-          <span class="popup-meta-label">Recorded Cases:</span>
+          <span class="popup-meta-label">Accident count:</span>
           <span class="popup-meta-val">${escapePopupStr(String(incidents))}</span>
+        </div>
+        <div class="popup-meta-row">
+          <span class="popup-meta-label">PWD chainage:</span>
+          <span class="popup-meta-val">${escapePopupStr(String(p.chainage_km || "Not supplied"))} km</span>
+        </div>
+        <div class="popup-meta-row">
+          <span class="popup-meta-label">Source period:</span>
+          <span class="popup-meta-val">${escapePopupStr(p.source_years || "See cited PWD report")}</span>
         </div>
         <div class="popup-meta-row">
           <span class="popup-meta-label">Identified Factor:</span>
           <span class="popup-meta-val">${escapePopupStr(roadDefect)}</span>
         </div>
       </div>
-      ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
-      <div class="popup-actions-row">
-        <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">
-          <i class="fa-solid fa-circle-dot" style="color:#1a73e8;"></i> Start
-        </button>
-        <button class="popup-action-btn" onclick="window.SafeYatraMap.routeToHere(${lat}, ${lon}, '${safeName}')">
-          <i class="fa-solid fa-location-dot" style="color:#d93025;"></i> Dest
-        </button>
-      </div>
-    </div>
-  `;
-}
-
-function createCombinedRiskPopupHtml(feat, latlng) {
-  const p = feat.properties || {};
-  const corridor = p.road_name || p.corridor || "Chamoli Road Segment";
-  let rawScore = p.risk_score ?? 50;
-  const normScore = rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore);
-  const cat = getRiskCategory(normScore);
-  const col = getRiskColor(normScore);
-  const modelNote = p.factors || p.methodology || "Multi-Criteria Evaluation (Slope + Rainfall + Curve)";
-  const lat = latlng ? latlng.lat.toFixed(5) : "";
-  const lon = latlng ? latlng.lng.toFixed(5) : "";
-  const safeName = escapePopupStr(corridor).replace(/'/g, "\\'");
-
-  return `
-    <div class="safe-yatra-feature-popup">
-      <div class="popup-header-row">
-        <i class="fa-solid fa-chart-line popup-type-icon" style="color:#6c3483;"></i>
-        <div class="popup-header-text">
-          <h4 class="popup-title">${escapePopupStr(corridor)}</h4>
-          <span class="popup-sub">Multi-Criteria Road Risk Index</span>
-        </div>
-      </div>
-      <div class="popup-risk-badge" style="background:${col};">
-        <i class="fa-solid fa-shield-halved"></i> Risk Score: ${normScore} / 100 (${cat})
-      </div>
-      <div class="popup-meta-grid">
-        <div class="popup-meta-row">
-          <span class="popup-meta-label">Evaluation:</span>
-          <span class="popup-meta-val">${escapePopupStr(modelNote)}</span>
-        </div>
-      </div>
+      <small>Approximate map alignment along OSM road geometry; not a surveyed crash coordinate.</small>
+      ${p.source_url ? `<div><a href="${escapePopupStr(p.source_url)}" target="_blank" rel="noopener">Open Uttarakhand PWD source</a></div>` : ""}
       ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
       <div class="popup-actions-row">
         <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">

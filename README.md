@@ -1,0 +1,166 @@
+# SafeYatra — Chamoli Road and Landslide Decision Support
+
+SafeYatra is a Flask and Leaflet application for viewing the OpenStreetMap road network, Member 2 road-level landslide exposure, Member 1/2 susceptibility rasters, historical landslide inventory polygons, annual accident statistics, and shortest-path alternatives within Chamoli district, Uttarakhand.
+
+It is a project decision-support demonstration. It does not provide live road conditions, closures, traffic, emergency alerts, or a probability that a particular route will experience a landslide or accident.
+
+## Features
+
+- Chamoli-only coordinate validation against Member 1's GADM 4.1 reference boundary.
+- Local place search for the project's Chamoli settlement directory, including Joshimath/Jyotirmath, Narayanbagar, Dewal, Ghat/Nandanagar, and Tapovan/Tapoban aliases. Matching points are boundary checked. Other place searches can use the external OSM Nominatim service when it is reachable.
+- Distance-shortest road routing and a distinct alternative where the mapped graph supports one. Route geometries follow connected OSM edge geometry; endpoints report their snap distances.
+- Member 2's 5,948 road exposure features with the original exposure class, segment attributes, popup data, and separate layer toggle.
+- Three independent susceptibility overlays: Member 1 AHP class map, Member 2 Random Forest five-class map, and Member 2 RF probability map. Each has its own legend, visibility toggle, and opacity slider.
+- Member 1's 62 historical landslide inventory polygons, displayed with supplied survey attributes. These inventory records are not assigned fabricated route risk scores.
+- Annual accident summaries (979 records across 2001–2022), exposure distribution, Member 2 spatial cross-validation metrics, and actual susceptibility-model feature importance.
+- Uttarakhand PWD-identified Chamoli blackspot sections. Kasba Ghat's official 17.000–17.750 km chainage is shown as an explicitly approximate corridor along the app's OSM route; Sanaga Bend/Rangtoli remains unplotted because the official PWD GIS coordinate is only the placeholder 30,79. Routes near the mappable section receive a source-backed warning.
+- Responsive map controls, directions, layer, analytics and risk-guide panels, plus the existing account interface.
+
+## Architecture
+
+- `app.py`: Flask pages and JSON APIs; loads and clips OSM roads to the district polygon; constructs a NetworkX graph and spatial index; searches and validates locations; calculates routes, exposure coverage and analytics; handles account/session endpoints.
+- `templates/`: application and informational HTML.
+- `static/js/`: Leaflet map, routing UI and analytics dashboard.
+- `static/css/`: map, panel, dashboard and responsive styles.
+- `static/data/`: runtime GeoJSON, CSV/JSON metrics, transparent raster PNGs and their georeferencing manifest. The production app does not need Rasterio, GDAL, or the source GeoTIFFs.
+- `scripts/build_susceptibility_overlays.py`: reproducible build-time reprojection and masking of the four supplied GeoTIFFs.
+- `scripts/run_final_verification.py`: integration audit of the source rasters, GIS assets, APIs, 15 routes, route-risk calculations, source CSV/metrics and (when reachable) OSRM distance comparison.
+- `scripts/run_extended_route_audit.py`: audits 30 additional route pairs against actual OSM graph edges and the Chamoli boundary, including route exposure and alternatives.
+- `scripts/build_blackspot_geojson.py`: recreates the approximate Kasba Ghat chainage corridor from the documented PWD interval and the local Nandprayag–Ghat OSM route.
+- `tests/test_final_features.py`: production health, blackspot provenance, out-of-district search and synthetic exposure-weighted route regression tests (`python -m unittest discover -s tests`).
+
+## Data and GIS sources
+
+| Data | Project source | Runtime representation |
+| --- | --- | --- |
+| District boundary | Member 1 `gadm41_IND_2.json`, `GID_2=IND.35.3_1` | `static/data/chamoli_boundary.geojson` (WGS84 longitude/latitude) |
+| Road network | Committed OSM road extract | `static/data/roads.geojson`; clipped to the same district boundary when the app starts |
+| Road susceptibility exposure | Member 2, 5,948 features | `static/data/road_landslide_exposure.geojson` |
+| AHP susceptibility | Member 1 final AHP GeoTIFF and class raster | `static/data/ahp_susceptibility_classes.png` |
+| RF susceptibility classes/probability | Member 2 output GeoTIFFs | `static/data/rf_susceptibility_classes.png`, `rf_susceptibility_probability.png` |
+| Historical inventory | Member 1 `chamoli_historical_landslides.gpkg`, 62 polygons | `static/data/landslide_risk.geojson` (transformed from EPSG:32644 and clipped to the district) |
+| Accident and model analytics | Member 2 CSV/JSON output files | Committed CSV/JSON assets in `static/data/` |
+
+The four source TIFFs were obtained in a separate checkout of the Member 1/2 GIS repository using Git LFS. The Member 3 app repository contains the generated, deployment-ready PNG overlays, not those source TIFFs. `static/data/susceptibility_rasters.json` records each source raster's SHA-256, CRS, bounds, resolution, dimensions, NoData, web-grid transform and Leaflet bounds.
+
+## Installation
+
+Requirements: Python 3.10+; the package versions are resolved from `requirements.txt`. A browser needs network access for OpenStreetMap tiles. Local Chamoli settlement search and the main application do not require Nominatim.
+
+### Windows PowerShell
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(48))")
+python app.py
+```
+
+### Linux or macOS
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+python app.py
+```
+
+Open `http://127.0.0.1:5000/`. The built-in server is for local demonstrations only.
+
+## Rebuild raster overlays (optional)
+
+The generated images and manifest are committed for runtime use. To reproduce them, hydrate the four exact LFS assets in a separate GIS repository checkout (do not commit source TIFFs to this app repository):
+
+```bash
+git lfs install
+git lfs pull --include="member1_gis/13_final_outout/Safeyatra_susceptibility_ahp-final_map.tif,member1_gis/00_Project/SafeYatra_Susceptibility_Classes.tif,member2_accidents/output/landslide_random_forest/chamoli_landslide_susceptibility_5_classes.tif,member2_accidents/output/landslide_random_forest/chamoli_landslide_susceptibility_probability.tif"
+git lfs checkout
+git lfs ls-files
+```
+
+Then from this repository:
+
+```bash
+python -m pip install -r requirements-raster-build.txt
+python scripts/build_susceptibility_overlays.py --gis-root ../Safeyatra-chamoli
+```
+
+The builder verifies that Member 1's final AHP map and class raster are pixel-identical, checks RF class/probability values, reprojects to EPSG:3857 using nearest-neighbor resampling, and sets source NoData and pixels outside the Chamoli reference polygon transparent.
+
+## Routing and exposure methodology
+
+- The application clips each OSM road geometry to the Member 1 GADM reference polygon and builds an undirected graph from the resulting line segments. The supplied road extract has no one-way/access-direction attributes, so the application cannot enforce such restrictions.
+- The Member 2 road segments are associated with graph edges using both source OSM way ID and a spatially nearby segment midpoint. This avoids assigning a whole OSM way's maximum class to every fragment when class values vary along that way. Some graph edges do not match an exposure record and remain unknown.
+- Member 2 `mean_susc` (class scale 1–5) is mapped linearly to a 0–100 index with `(mean_susc - 1) × 25`. A route's reported index is distance-weighted over matched edge distance. Coverage is the share of route distance with a matched value; unknown values are not treated as zero.
+- Route 1 minimizes distance. The distinct candidate route uses edge cost `distance × [1 + 3λ × (mapped exposure index / 100)]`, where λ ranges from 0 to 1.5. A route is called a **Lower Exposure Candidate** only when it is genuinely distinct, has complete exposure coverage on both paths, and has a lower measured index. Otherwise it is labeled an alternative, or no second route is shown when the road graph has no suitable path.
+- No travel time is estimated because the supplied network has no verified speeds or live traffic values. Snapping to the closest graph node can move the route endpoints; the UI reports snap distance.
+
+### Route examples for demonstrations
+
+The six rows below were re-run against the current road graph. The test verified both route geometries follow graph edges and that shortest and candidate routes each have 100% measured landslide-exposure coverage. The index is a mapped landslide-exposure index, not accident risk or a safety probability. Use **candidate** wording in a presentation.
+
+| Chamoli route pair | Shortest km / index | Lower-exposure candidate km / index | Extra distance | Index reduction |
+|---|---:|---:|---:|---:|
+| Chamoli → Gopeshwar | 10.85 / 70.0 | 11.90 / 69.7 | 9.7% | 0.3 |
+| Gopeshwar → Pokhari | 44.43 / 69.9 | 81.70 / 68.6 | 83.9% | 1.3 |
+| Karnaprayag → Gairsain | 50.16 / 58.6 | 50.77 / 57.9 | 1.2% | 0.7 |
+| Nandprayag → Nandanagar | 19.58 / 65.6 | 37.30 / 63.8 | 90.5% | 1.8 |
+| Pokhari → Karnaprayag | 44.07 / 70.9 | 48.45 / 66.7 | 9.9% | 4.2 |
+| Pokhari → Nandprayag | 29.11 / 69.4 | 59.50 / 69.0 | 104.4% | 0.4 |
+
+For a clear comparison, **Pokhari → Karnaprayag** shows the largest index reduction (4.2 points) with about a 10% distance increase. **Karnaprayag → Gairsain** shows a small 0.7-point reduction with about a 1.2% increase. Both alternatives are mapped exposure candidates, not safer-route guarantees. The other rows make the long-detour tradeoff visible.
+
+## Accident and Random Forest methodology
+
+Accident statistics are annual aggregates supplied by Member 2, not road-level accident probabilities. The [official Uttarakhand PWD identified blackspots report](https://cdnbbsr.s3waas.gov.in/s31e0a84051e6a4a7381473328f43c4884/uploads/2025/05/202505081831439741.pdf) identifies two Chamoli blackspot sections from 2013–2016 accident data. Kasba Ghat has official chainage 17.000–17.750 km; its displayed line is generated by linear referencing along the app's Nandprayag–Ghat OSM route, not a surveyed PWD centerline. The [PWD live GIS record](https://pwduk.in/im/features/index?ee_office_id=8) for Sanaga Bend/Rangtoli gives chainage 4.150–4.200 km but reports 30.000000,79.000000, a non-local placeholder; it is retained in the inventory and not plotted. Neither record includes site-level crash counts. Routes within 100 m of the mapped corridor receive a proximity warning; the 100 m threshold accommodates alignment differences and is not a risk measure. No combined road-risk score is calculated: the 5,948 road rows contain landslide exposure only, annual accident aggregates have no geometry/road keys, and `accident_risk_features.csv` and `road_conditions.csv` have headers but no observations. The accident-count-by-road join is therefore unavailable. The app preserves its Member 2 landslide exposure layer and route methodology without mixing incompatible measures. The RF metrics and feature importance are read from supplied model outputs; no model training is run. The reported spatial validation is five-fold `StratifiedGroupKFold` with connected 5 km spatial grouping and polygon grouping. It uses a small historical inventory (62 polygons), and its background samples are not confirmed landslide-free; results are experimental and inventory-dependent.
+
+## Testing
+
+With a separate, hydrated GIS checkout available beside this repository:
+
+```bash
+python scripts/run_final_verification.py --gis-root ../Safeyatra-chamoli
+python scripts/run_extended_route_audit.py
+python -m unittest discover -s tests -v
+```
+
+The first script audits source GeoTIFF metadata and hashes, displayed-raster pixel agreement, boundary clipping, all 5,948 segment IDs and class counts, the historical inventory, Flask APIs and 15 specified Chamoli routes. It checks that route polylines consist of real connected graph edges and independently recalculates distance-weighted route exposure and coverage. The extended audit checks 30 more pairs, including route alternatives. The unit tests cover production configuration, readiness, search validation, sessions and risk-weighted routing. The first script needs a separate GIS checkout; the other two use committed app data. OSRM comparison runs only when the service is available. See `FINAL_TEST_REPORT.md` for results from the audited build.
+
+## HTTP API
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/healthz` | GET | Readiness check for the boundary and road graph. |
+| `/api/boundary`, `/api/roads`, `/api/road-exposure` | GET | Chamoli boundary, OSM road network and Member 2 exposure segments. |
+| `/api/landslide`, `/api/accidents`, `/api/combined-risk` | GET | Historical inventory; approximate official Kasba Ghat corridor plus both PWD blackspot records and their mapping limits; combined-risk availability explanation (empty until road-linked accident data exists). |
+| `/api/statistics`, `/api/analytics` | GET | Annual accident aggregates and supplied RF metrics/feature importance. |
+| `/api/search?q=...`, `/api/reverse-geocode?lat=...&lon=...` | GET | Boundary-checked local/external search and reverse lookup. External Nominatim results are filtered to the Chamoli polygon. |
+| `/api/find-route` | POST | JSON: `source_lat`, `source_lon`, `dest_lat`, `dest_lon`, optional `lambda` from 0 to 1.5. Returns graph-based distance and candidate route geometry, exposure coverage, warnings and snap distances. Endpoints outside Chamoli return HTTP 400. |
+
+Account demo endpoints are `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/save-place` and `/api/auth/log-search`. The current JSON-file account store is for single-instance demonstrations only.
+
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for production serving, configuration, operational checks and limitations.
+
+The Render preview blueprint targets the `codex/member3-safeyatra-complete` branch directly. It is not a public deployment: an owner must sign in to Render, authorize access to this repository, create the service and verify its generated URL. No merge to `main` is required for a branch-based preview.
+
+## Browser screenshots
+
+Latest local Playwright screenshots (Chrome, 2026-11-29): [desktop map layers](screenshots/final/desktop-layers.png), [road exposure](screenshots/final/desktop-layers-and-exposure.png), [analytics](screenshots/final/desktop-analytics.png), [risk methodology](screenshots/final/desktop-risk-methodology.png), [route comparison](screenshots/final/desktop-route-comparison.png), [accident blackspots](screenshots/final/desktop-accident-blackspots.png), [Kasba Ghat route warning](screenshots/final/desktop-kasba-route-warning.png), [tablet view](screenshots/final/tablet-layers.png) and [mobile view](screenshots/final/mobile-layers.png). Reproduce the viewport/interactions with `python scripts/test_responsive_and_capture.py` after installing Playwright in a test environment and running the Flask app locally. Raw viewport checks are in `screenshots/final/browser-qa.json`.
+
+Additional project materials: [architecture](PROJECT_ARCHITECTURE.md), [data sources](DATA_SOURCES.md), [known limitations](KNOWN_LIMITATIONS.md), [user guide](USER_GUIDE.md), and [final verification report](FINAL_TEST_REPORT.md).
+
+## Limitations and safe interpretation
+
+- GADM 4.1 is the project's administrative reference polygon, not a legal boundary survey. It differs slightly from the former OSM boundary extract.
+- OSM coverage/topology and the nearest-node snap limit route availability and accuracy. The source graph is static, undirected and has no closure, access restriction, speed or live traffic updates.
+- Susceptibility and exposure describe supplied mapped/modelled data, not current conditions or assured outcomes.
+- Public Nominatim access can be unavailable or rate-limited; locally listed places remain searchable. OpenStreetMap tile availability also depends on the network and its usage policy.
+- User records are stored in a local `users.json` file at runtime. This is only suitable for a single-instance demo. Use a managed database and deployment-grade account controls before public multi-instance use. Do not restore old account records from Git history.
+
+## Source control
+
+Application changes belong on `codex/member3-safeyatra-complete` in the Member 3 repository. The separate Member 1/2 GIS repository is a read-only source for this work; do not push application changes there. `.env`, `users.json`, Python bytecode and local caches are excluded from Git.
