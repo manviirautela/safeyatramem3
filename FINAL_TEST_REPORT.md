@@ -8,9 +8,12 @@
 ## Summary
 
 - **Prior full audit:** 67 automated checks and 45 Chamoli route combinations passed at the earlier audited revision.
-- **Latest blackspot follow-up:** 11/11 focused unit tests and 30/30 extended actual route combinations passed. The official Kasba Ghat chainage corridor, route warnings, statistics, and data limitation APIs were retested; see the dated follow-up below. This supersedes the earlier section that described both blackspots as unlocated and the combined-risk API as HTTP 404.
+- **Latest blackspot follow-up:** 12/12 focused unit tests and 30/30 extended actual route combinations passed. The official Kasba Ghat chainage corridor, route warnings, statistics, and data limitation APIs were retested; see the dated follow-up below. This supersedes the earlier section that described both blackspots as unlocated and the combined-risk API as HTTP 404.
 - **Current endpoint status:** `/api/accidents` returns HTTP 200 with one approximate mapped PWD corridor and both official inventory records; `/api/combined-risk` returns HTTP 200 with `status=unavailable` and the specific missing road-linked accident inputs.
 - **Public deployment readiness:** runtime files and clean dependency installation verified. A public hosting account/domain was not configured by this audit.
+- **Final browser follow-up (2026-11-29):** Playwright 1.65.2 with Chrome verified 1440×1000 desktop, 768×1024 tablet and 390×844 mobile. No horizontal overflow or JavaScript exceptions; all three raster switches, road exposure, analytics, methodology, a real route comparison and the Kasba Ghat warning were exercised. Actual feature screenshots and machine-readable browser results are under `screenshots/final/`.
+- **Final branch status:** 7 commits ahead of `main`; `git merge-tree` found no conflicting paths. The branch remains unmerged pending owner approval.
+- **Deployment status:** render.yaml is pinned to this development branch and the app is prepared for a free preview service. No hosting identity/service is authorized or configured, so a public deployment URL and live-host verification are not available yet.
 
 ## Test environment
 
@@ -42,7 +45,7 @@
 | Accident and ML analytics | **PASS** | Member 2 annual CSV and summary matched byte-for-row; 979 records over 2001–2022; average 44.5, median 42.5. RF metrics JSON and 10 feature-importance rows match supplied model outputs. |
 | Desktop/browser UI smoke test | **PASS** | Existing browser smoke test at 619×531 exercised search, route results, raster toggles/opacity, road exposure and analytics. This follow-up saved the actual homepage at 1280×670. |
 | Wide browser window | **PASS** | Real Chrome preview captured at 1280×670; exact 1920×1080 screenshot was not available. |
-| Tablet/mobile viewport emulation | **BLOCKED** | The browser integration returned “Capability is not available: viewport”; exact 768px and 390px viewport sizes could not be set. Narrow-screen overflow was checked at the available 619px width. |
+| Tablet/mobile viewport emulation | **PASS (final follow-up)** | Playwright ran at 768×1024 and 390×844; both had document/body scroll widths equal to viewport width. Desktop 1440×1000 also passed. |
 | Screenshot files in report/repository | **PARTIAL** | The prior session visually inspected map/layers/routes/analytics inline. This follow-up saved a real 1280×670 homepage screenshot; per-layer, route and mobile screenshot files remain unavailable. |
 | Clean dependency installation / app smoke | **PASS** | Fresh virtual environment installed `requirements.txt`; `pip check` reported no broken requirements; Flask app built the graph and `/api/statistics` returned HTTP 200. |
 | Current secret/cache hygiene | **FIXED AND RETESTED** | Working tree contains no `.env`, `users.json`, credentials or Python cache files; `.gitignore` excludes them. Historical account hashes were present in old Git history before prior cleanup; history was not rewritten to preserve commits. Reset any real account passwords that reused those records. |
@@ -122,7 +125,7 @@ Measured from the Flask test client on this workstation. The initial graph const
 | `/api/analytics` | 200 | 219.4 | 4,653 |
 | `/api/landslide` | 200 | 19.7 | 279,431 |
 | `/api/accidents` | 200 | 1.0 | 867 |
-| `/api/combined-risk` | 404 | 0.6 | 131 |
+| `/api/combined-risk` | 200 | — | Current endpoint returns status=unavailable with an explanatory payload; the older 404 timing above is superseded by the later follow-up below. |
 | `/static/data/susceptibility_rasters.json` | 200 | 128.8 | 3,985 |
 
 Route API timing across the 15 connected pairs: mean 1119.9 ms, median 1064.9 ms, min 745.8 ms, max 1570.8 ms. First `/api/road-exposure` response is about 5.37 MB and took about 1.32 s because it clips 5,948 features; application memory usage and whole-page browser load time were **NOT TESTED** with a production-like single worker.
@@ -154,13 +157,13 @@ This section supplements the earlier 67-check baseline above.
 | Additional actual Chamoli route combinations | **PASS** | 30/30 connected routes; every vertex stayed inside the district and each consecutive geometry pair matched a real OSM graph edge. |
 | Lower-exposure route discovery | **PASS** | 15/30 pairs returned alternatives; six were fully mapped, distinct routes with lower measured exposure. See the table below. They are called candidates, never safe routes. |
 | Risk-weighting regression | **PASS** | Synthetic graph: distance cost selects a 10 km high-exposure path; λ=0.5 selects a 12 km lower-exposure bypass. Unknown exposure retains distance-only cost. |
-| Blackspot candidate API | **PASS** | Two Member 2 records exposed as unlocated candidates, with null coordinates/counts and no map points. |
+| Blackspot API and layer | **PASS (latest follow-up)** | Both PWD inventory records are preserved; one approximate Kasba Ghat line is mapped and warns routes within the 100 m alignment tolerance. Sanaga Bend/Rangtoli remains unmapped because its only GIS coordinate is placeholder 30,79. Counts remain unknown. |
 | Security and production configuration tests | **PASS** | Eight `unittest` checks passed, covering `/healthz`, null-coordinate blackspots, search/reverse-geocode input validation, out-of-district search, scrypt hashes, login cookie/session refresh, production secret enforcement and risk-aware routing. `pip check`, Python compilation and JavaScript syntax validation also passed. |
 | Dependency check | **PASS** | Gunicorn included in requirements; installation succeeded and `pip check` reported no broken requirements. |
 | Nominatim external request | **PASS (one check)** | HTTP 200 with the app-identifying User-Agent. The reported previous 403 is no longer reproducible; exact historical reason is unknown. |
 | Full offline OSM place directory | **DATA UNAVAILABLE** | No settlement layer was present in either repo. The app retains 18 committed project place records and live provider search; additional names/coordinates were not bulk-invented. |
-| Actual screenshots | **PARTIAL** | Saved `screenshots/homepage-desktop.jpg` (1280×670). Additional layer/mobile images were blocked when browser input was attributed to `explorer.exe` instead of Chrome after one recovery retry. |
-| Exact responsive viewport matrix | **BLOCKED** | Browser automation could not set exact device viewport sizes. Exact 1920×1080, 1366×768, 1280×720, 768×1024, 390×844 and 360×800 remain unverified. |
+| Actual screenshots | **PASS (final follow-up)** | Captured desktop layer/exposure, analytics, methodology, route comparison, official blackspot and Kasba warning pages, plus tablet/mobile layer views. See `screenshots/final/`. |
+| Exact responsive viewport matrix | **PARTIAL (final follow-up)** | Verified desktop 1440×1000, tablet 768×1024 and mobile 390×844. Other exact sizes (1920×1080, 1366×768, 1280×720 and 360×800) are not covered. |
 | Public deployment | **NOT TESTED** | No hosting account/service was provisioned. Render blueprint is a preview configuration; free service sleeps and account JSON storage is ephemeral. |
 
 ### Risk route candidate changes
@@ -182,6 +185,14 @@ The route audit independently checked graph-edge geometry, distances and exposur
 
 ![Actual local SafeYatra browser screenshot, 1280 × 670](screenshots/homepage-desktop.jpg)
 
+## Final Playwright browser evidence (2026-11-29)
+
+The latest changes were exercised with real Chrome at exact Playwright viewport sizes. All three susceptibility controls were switched on and off and their opacity controls changed; the road exposure control, analytics dashboard, risk methodology, actual blackspot popup and real Pokhari→Karnaprayag route comparison were checked. The Nandprayag→Ghat route visibly reported the Kasba Ghat corridor warning. No browser JavaScript errors or horizontal overflow were observed. Machine-readable result: `screenshots/final/browser-qa.json`.
+
+Screenshots: [desktop layers](screenshots/final/desktop-layers.png), [layers and road exposure](screenshots/final/desktop-layers-and-exposure.png), [analytics](screenshots/final/desktop-analytics.png), [risk methodology](screenshots/final/desktop-risk-methodology.png), [route comparison](screenshots/final/desktop-route-comparison.png), [blackspot layer](screenshots/final/desktop-accident-blackspots.png), [Kasba Ghat popup](screenshots/final/desktop-kasba-blackspot-popup.png), [Kasba Ghat warning](screenshots/final/desktop-kasba-route-warning.png), [tablet](screenshots/final/tablet-layers.png), and [mobile](screenshots/final/mobile-layers.png).
+
+These checks run locally and do not establish public hosting or third-party service uptime. The free-host deployment still requires the owner to sign in, authorize the repository and create the service.
+
 ## Blackspot and combined-risk follow-up — 2026-11-29
 
 The prior report's blackspot and composite-layer statuses were replaced after reviewing Member 1/2 sources and official Uttarakhand PWD records. The Member 2 blackspot inventory names Kasba Ghat and Sanaga Bend/Rangtoli but contains no usable coordinates or crash counts. The official [PWD blackspots report](https://cdnbbsr.s3waas.gov.in/s31e0a84051e6a4a7381473328f43c4884/uploads/2025/05/202505081831439741.pdf) specifies Kasba Ghat chainage 17.000–17.750 km on Nandprayag–Ghat Motor Road and Sanaga Bend chainage 4.150–4.200 km. The current [PWD GIS record](https://pwduk.in/im/features/index?ee_office_id=8) identifies the latter under Chamoli Harmani Rangtoli Lasi Motor Road, ID 1877, but reports 30.000000,79.000000, which is a placeholder rather than a site coordinate. Neither source supplies site-level crash counts.
@@ -194,7 +205,7 @@ The prior report's blackspot and composite-layer statuses were replaced after re
 | Statistics | API distinguishes `accident_points: 0` from `official_blackspot_sections_mapped: 1`; the line is not counted as a crash point. |
 | `/api/combined-risk` | HTTP 200, `status=unavailable`, empty FeatureCollection and specific reason. The 5,948 road features represent landslide exposure only; annual accident aggregates have no road/location keys, and the Member 2 `accident_risk_features.csv` and `road_conditions.csv` contain headers but no rows. There is no scientifically supportable road-level accident join, weight set, or combined score. The landslide exposure layer and routing scores remain in place. |
 | Browser preview | Local app loaded on port 5001. Accident and combined-risk descriptions replaced the generic unavailable text; the accident overlay toggled on, the blackspot legend appeared, the popup showed the official source and chainage with no fabricated count, and browser console reported 0 errors/warnings. |
-| Software checks | 11/11 focused unit tests passed; `scripts/run_extended_route_audit.py` passed all 30 real Chamoli route pairs; Python compilation, JavaScript syntax check, `pip check`, and `git diff --check` passed. |
+| Software checks | 12/12 focused unit tests passed; `scripts/run_extended_route_audit.py` passed all 30 real Chamoli route pairs; Python compilation, JavaScript syntax check, `pip check`, and `git diff --check` passed. |
 | Team repository | Read-only during this follow-up; `git status` remained clean. |
 
 Runtime now requires `pyproj>=3.6` for metre-based route-to-corridor proximity checks. The app dependency install and `pip check` completed successfully. The reproducible corridor generator is `scripts/build_blackspot_geojson.py` and consumes committed road geometry; it does not edit the team GIS repository or retrain the model.

@@ -19,7 +19,6 @@ let gMap = null;
 let leafletLayerControl = null;
 let documentedBlackspotCandidates = [];
 let blackspotLayerMessage = "Officially documented blackspot sections. One approximate corridor is mapped; one lacks usable coordinates.";
-let combinedRiskMessage = "Combined road risk is unavailable because no road-linked accident observations are supplied; Member 2 landslide exposure remains available.";
 
 const mapLayers = {
   boundary: null,
@@ -28,7 +27,6 @@ const mapLayers = {
   ahp: null,
   rf: null,
   rfProbability: null,
-  combined: null,
   landslides: null,
   accidents: null,
   searchMarker: null
@@ -85,7 +83,6 @@ function initSafeYatraMap() {
   mapLayers.ahp = L.layerGroup();
   mapLayers.rf = L.layerGroup();
   mapLayers.rfProbability = L.layerGroup();
-  mapLayers.combined = L.layerGroup();
   mapLayers.landslides = L.layerGroup();
   mapLayers.accidents = L.layerGroup();
 
@@ -94,7 +91,6 @@ function initSafeYatraMap() {
   loadRoadsLayer();
   loadRoadExposureLayer();
   loadSusceptibilityLayers();
-  loadCombinedRiskLayer();
   loadLandslidesLayer();
   loadAccidentsLayer();
 
@@ -106,7 +102,6 @@ function initSafeYatraMap() {
     '<i class="fa-solid fa-layer-group" style="color:#673ab7;width:18px;"></i> Member 1 AHP susceptibility': mapLayers.ahp,
     '<i class="fa-solid fa-tree" style="color:#00897b;width:18px;"></i> Member 2 RF susceptibility classes': mapLayers.rf,
     '<i class="fa-solid fa-chart-area" style="color:#d93025;width:18px;"></i> Member 2 RF susceptibility probability': mapLayers.rfProbability,
-    '<i class="fa-solid fa-chart-line" style="color:#6c3483;width:18px;"></i> Combined Road Risk': mapLayers.combined,
     '<i class="fa-solid fa-mountain" style="color:#ea8600;width:18px;"></i> Landslide Zones': mapLayers.landslides,
     '<i class="fa-solid fa-triangle-exclamation" style="color:#b31412;width:18px;"></i> Accident Blackspots': mapLayers.accidents
   };
@@ -115,9 +110,8 @@ function initSafeYatraMap() {
   // Two-way synchronization between Leaflet Layer Control and Side Panel Checkboxes
   gMap.on("overlayadd", (e) => {
     syncCheckboxWithLayer(e.layer, true);
-    if (e.layer.getLayers().length === 0 && (e.layer === mapLayers.combined || e.layer === mapLayers.landslides || e.layer === mapLayers.accidents)) {
+    if (e.layer.getLayers().length === 0 && (e.layer === mapLayers.landslides || e.layer === mapLayers.accidents)) {
       if (e.layer === mapLayers.accidents) showBlackspotStatus();
-      else if (e.layer === mapLayers.combined) showLayerUnavailableToast(combinedRiskMessage);
       else showLayerUnavailableToast("Historical landslide inventory is unavailable.");
     }
   });
@@ -153,7 +147,6 @@ function initSafeYatraMap() {
       if (label) label.textContent = `${control.value}%`;
     });
   });
-  bindLayerToggle("chkLayerCombined", mapLayers.combined, "Combined risk");
   bindLayerToggle("chkLayerLandslides", mapLayers.landslides, "Landslide");
   bindLayerToggle("chkLayerAccidents", mapLayers.accidents, "Accident");
 }
@@ -166,7 +159,6 @@ function syncCheckboxWithLayer(layer, isChecked) {
   else if (layer === mapLayers.ahp) chkId = "chkLayerAHP";
   else if (layer === mapLayers.rf) chkId = "chkLayerRF";
   else if (layer === mapLayers.rfProbability) chkId = "chkLayerRFProbability";
-  else if (layer === mapLayers.combined) chkId = "chkLayerCombined";
   else if (layer === mapLayers.landslides) chkId = "chkLayerLandslides";
   else if (layer === mapLayers.accidents) chkId = "chkLayerAccidents";
 
@@ -185,7 +177,6 @@ function bindLayerToggle(elementId, layerGroup, layerName) {
     if (e.target.checked) {
       if (layerGroup.getLayers().length === 0 && layerName) {
         if (layerGroup === mapLayers.accidents) showBlackspotStatus();
-        else if (layerGroup === mapLayers.combined) showLayerUnavailableToast(combinedRiskMessage);
         else showLayerUnavailableToast(`${layerName} dataset for Chamoli is awaiting verified field survey inputs.`);
       }
       if (!gMap.hasLayer(layerGroup)) {
@@ -343,36 +334,6 @@ async function loadSusceptibilityLayers() {
     add(mapLayers.rf, "rf_susceptibility_classes.png", 0.8);
     add(mapLayers.rfProbability, "rf_susceptibility_probability.png", 0.75);
   } catch (err) { console.error("Susceptibility raster layer load error:", err); }
-}
-
-// ── 3. Combined Multi-Criteria Road Risk Layer ─────────────────────────────
-async function loadCombinedRiskLayer() {
-  try {
-    const res = await fetch("/api/combined-risk");
-    const data = await res.json();
-    combinedRiskMessage = data.message || combinedRiskMessage;
-    if (data.status === "unavailable" || !data.features || data.features.length === 0) return;
-
-    L.geoJSON(data, {
-      style: (feat) => {
-        const rawScore = feat.properties?.risk_score;
-        if (rawScore === undefined || rawScore === null || Number.isNaN(Number(rawScore))) {
-          return { color: "#6b7280", weight: 4, opacity: 0.75, dashArray: "5 5" };
-        }
-        let normScore = rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore);
-        return {
-          color: getRiskColor(normScore),
-          weight: 4.5,
-          opacity: 0.85
-        };
-      },
-      onEachFeature: (feat, layer) => {
-        layer.bindPopup((e) => createCombinedRiskPopupHtml(feat, e.latlng), { maxWidth: 300 });
-      }
-    }).addTo(mapLayers.combined);
-  } catch (err) {
-    console.warn("Combined risk layer error:", err);
-  }
 }
 
 // ── 4. Landslide Hazard Zones & Points ─────────────────────────────────────
@@ -585,50 +546,6 @@ function createAccidentPopupHtml(feat, latlng) {
       </div>
       <small>Approximate map alignment along OSM road geometry; not a surveyed crash coordinate.</small>
       ${p.source_url ? `<div><a href="${escapePopupStr(p.source_url)}" target="_blank" rel="noopener">Open Uttarakhand PWD source</a></div>` : ""}
-      ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
-      <div class="popup-actions-row">
-        <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">
-          <i class="fa-solid fa-circle-dot" style="color:#1a73e8;"></i> Start
-        </button>
-        <button class="popup-action-btn" onclick="window.SafeYatraMap.routeToHere(${lat}, ${lon}, '${safeName}')">
-          <i class="fa-solid fa-location-dot" style="color:#d93025;"></i> Dest
-        </button>
-      </div>
-    </div>
-  `;
-}
-
-function createCombinedRiskPopupHtml(feat, latlng) {
-  const p = feat.properties || {};
-  const corridor = p.road_name || p.corridor || "Chamoli Road Segment";
-  const hasScore = p.risk_score !== undefined && p.risk_score !== null && !Number.isNaN(Number(p.risk_score));
-  const rawScore = hasScore ? Number(p.risk_score) : null;
-  const normScore = hasScore ? (rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore)) : null;
-  const cat = hasScore ? getRiskCategory(normScore) : "Unavailable";
-  const col = hasScore ? getRiskColor(normScore) : "#6b7280";
-  const modelNote = p.factors || p.methodology || "No validated combined-risk method or source attributes supplied";
-  const lat = latlng ? latlng.lat.toFixed(5) : "";
-  const lon = latlng ? latlng.lng.toFixed(5) : "";
-  const safeName = escapePopupStr(corridor).replace(/'/g, "\\'");
-
-  return `
-    <div class="safe-yatra-feature-popup">
-      <div class="popup-header-row">
-        <i class="fa-solid fa-chart-line popup-type-icon" style="color:#6c3483;"></i>
-        <div class="popup-header-text">
-          <h4 class="popup-title">${escapePopupStr(corridor)}</h4>
-          <span class="popup-sub">Multi-Criteria Road Risk Index</span>
-        </div>
-      </div>
-      <div class="popup-risk-badge" style="background:${col};">
-        <i class="fa-solid fa-shield-halved"></i> ${hasScore ? `Risk Score: ${normScore} / 100 (${cat})` : "Combined risk score unavailable"}
-      </div>
-      <div class="popup-meta-grid">
-        <div class="popup-meta-row">
-          <span class="popup-meta-label">Evaluation:</span>
-          <span class="popup-meta-val">${escapePopupStr(modelNote)}</span>
-        </div>
-      </div>
       ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
       <div class="popup-actions-row">
         <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">

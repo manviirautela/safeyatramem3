@@ -1,7 +1,9 @@
 # Known limitations
 
 - Nominatim returned HTTP 200 during the latest direct check with the current identifiable User-Agent; the earlier reported 403 is not reproducible now, so its historical cause cannot be established. Search remains vulnerable to third-party outages; locally listed places still work.
-- The two Member 2 blackspot candidates lack coordinates and a chainage origin. They are exposed by the API as documented candidates but no point markers or route proximity warnings are fabricated.
+- The PWD-identified Kasba Ghat section is mapped as an approximate 750 m chainage corridor along OSM geometry; it is not a surveyed centerline. Routes within the disclosed 100 m alignment tolerance receive a source-backed warning.
+- Sanaga Bend/Rangtoli remains documented but unmapped: the official PWD GIS record reports only the placeholder coordinate 30,79. Neither official section has site-level crash counts.
+- Combined road-risk scores are absent because the 5,948 road segments contain landslide exposure only and supplied accident records lack geocoded crash points or road-linked counts. This explanation appears on the methodology page; no disabled composite layer is shown on the map.
 - Annual accident figures are aggregates; they are not crash-level records, route probabilities or independently verified official counts.
 - The road graph is static and undirected and has no validated one-way/access restrictions, live closures, speeds or traffic.
 - Road snapping can be several hundred metres for some settlement reference points. API snap distance is returned for each route.

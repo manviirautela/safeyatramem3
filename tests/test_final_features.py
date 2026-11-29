@@ -44,6 +44,16 @@ class FinalFeatureTests(unittest.TestCase):
     self.assertIn("road-linked accident", response.json["message"])
 
 
+  def test_unavailable_composite_is_removed_from_map_and_documented_in_methodology(self):
+    client = webapp.app.test_client()
+    home = client.get("/").get_data(as_text=True)
+    methodology = client.get("/about").get_data(as_text=True)
+    self.assertNotIn("chkLayerCombined", home)
+    self.assertNotIn("Combined Road Risk Segments", home)
+    self.assertIn("Combined Road Risk Methodology Limitation", methodology)
+    self.assertIn("does not publish a combined road-risk score", methodology)
+
+
   def test_statistics_separate_crash_points_from_blackspot_sections(self):
     response = webapp.app.test_client().get("/api/statistics")
     self.assertEqual(response.status_code, 200)

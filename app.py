@@ -1201,7 +1201,7 @@ def route_blackspot_warnings(route_feature):
                 p = feature.get("properties", {})
                 warnings.append({"id": p.get("id"), "name": p.get("name"), "road_name": p.get("road_name"),
                     "chainage_km": p.get("chainage_km"), "alignment_tolerance_m": 100,
-                    "message": f"Route passes within 100 m of the officially identified {p.get('name', 'blackspot')} section. The mapped corridor is approximate; this is not an accident probability."})
+                    "message": f"Route passes within 100 m of the officially identified {p.get('name', 'blackspot')}. The mapped corridor is approximate; this is not an accident probability."})
         return warnings
     except Exception as exc:
         logging.warning("Could not compare route to blackspot corridors: %s", exc)

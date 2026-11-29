@@ -316,14 +316,6 @@
           </div>
         </label>
 
-        <label class="layer-item">
-          <input type="checkbox" id="chkLayerCombined" />
-          <span class="layer-checkbox-custom"></span>
-          <div class="layer-meta">
-            <span class="layer-name"><i class="fa-solid fa-chart-line" style="color: #6c3483;"></i> Combined Road Risk Segments</span>
-            <span class="layer-desc">Unavailable: road segments have landslide exposure only; no road-linked accident records exist to calculate combined scores.</span>
-          </div>
-        </label>
       </div>
 
       <!-- Risk Legend -->
@@ -439,6 +431,13 @@
           </div>
           <p class="guide-body">
             The parameter <strong>λ (lambda)</strong> can be adjusted in the Directions tab to calibrate risk aversion.
+          </p>
+        </article>
+
+        <article class="guide-card">
+          <h3 class="guide-title"><i class="fa-solid fa-circle-info" style="color: #6c3483;"></i> Combined Road Risk Data Limitation</h3>
+          <p class="guide-body">
+            Safe Yatra does not calculate or display a combined road-risk score. The 5,948 Member 2 road records contain landslide exposure only. Accident data are annual Chamoli aggregates and two identified blackspot sections; there are no geocoded crash records or road-linked accident counts to join to those road segments. The accident-risk and road-condition feature tables contain headers but no observations. Combining the available layers would require unsupported joins and weights, so no composite score is shown. The measured landslide exposure layer and its route comparison remain available independently.
           </p>
         </article>
 
