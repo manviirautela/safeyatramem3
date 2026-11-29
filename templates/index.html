@@ -249,6 +249,8 @@
           <h4 class="breakdown-title"><i class="fa-solid fa-road"></i> Traversed Road Corridors</h4>
           <ul class="segments-list" id="segmentsList"></ul>
         </div>
+        <button class="secondary-btn save-route-action" id="btnSaveRoute" type="button"><i class="fa-solid fa-bookmark"></i> Save calculated route</button>
+        <p class="form-feedback hidden" id="routeSaveFeedback" aria-live="polite"></p>
       </div>
     </div>
 
@@ -462,7 +464,15 @@
         </ul>
 
         <div class="saved-header-row mt-4">
+          <span class="saved-title">Saved Routes</span>
+        </div>
+        <ul class="saved-items-list" id="savedRoutesList">
+          <li class="empty-state">No saved routes yet.</li>
+        </ul>
+
+        <div class="saved-header-row mt-4">
           <span class="saved-title">Recent Searches</span>
+          <button class="text-link-btn" id="btnClearSearchHistory" type="button">Clear</button>
         </div>
         <ul class="recent-searches-list" id="recentSearchesList">
           <li class="empty-state">No search history recorded.</li>
@@ -529,6 +539,7 @@
       <button class="modal-close-btn" id="btnCloseAuthModal"><i class="fa-solid fa-xmark"></i></button>
       
       <div id="authGuestView">
+        <p class="auth-status-message hidden" id="authStatusFeedback" role="status" aria-live="polite"></p>
         <div class="modal-tabs">
           <button class="modal-tab-btn active" id="tabBtnLogin">Sign In</button>
           <button class="modal-tab-btn" id="tabBtnSignup">Create Account</button>
@@ -561,7 +572,7 @@
           </div>
           <div class="form-field">
             <label for="signupPassword">Password</label>
-            <input type="password" id="signupPassword" placeholder="Minimum 6 characters" minlength="6" required />
+            <input type="password" id="signupPassword" placeholder="At least 12 characters" minlength="12" maxlength="256" required />
           </div>
           <div class="form-feedback error-text hidden" id="signupFeedback"></div>
           <button type="submit" class="modal-submit-btn">Create Free Account</button>
@@ -570,6 +581,7 @@
 
       <!-- Authenticated Profile View -->
       <div class="auth-profile-view hidden" id="authProfileView">
+        <p class="auth-status-message hidden" id="profileStatusFeedback" role="status" aria-live="polite"></p>
         <div class="profile-avatar"><i class="fa-solid fa-user-check"></i></div>
         <h3 class="profile-name" id="profileNameDisplay">User</h3>
         <p class="profile-email" id="profileEmailDisplay">user@example.com</p>

@@ -6,8 +6,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import uuid
 
 import app as webapp
+from database import Base, User, dispose_engines, get_engine, session_scope
 
 
 class FinalFeatureTests(unittest.TestCase):
@@ -103,15 +105,20 @@ class FinalFeatureTests(unittest.TestCase):
     self.assertEqual(webapp._verify_pw("incorrect", encoded), (False, False))
 
   def test_login_session_cookie_flags_and_session_refresh(self):
-    original = webapp.USERS_FILE
+    original = webapp.app.config.get("DATABASE_URL")
     with tempfile.TemporaryDirectory() as folder:
       try:
-        webapp.USERS_FILE = Path(folder) / "users.json"
-        webapp.USERS_FILE.write_text(json.dumps({"member@example.test": {"name":"Member","pw_hash":webapp._hash_pw("password-123")}}),encoding="utf-8")
+        database_url = "sqlite:///" + (Path(folder) / "users.sqlite").as_posix()
+        webapp.app.config["DATABASE_URL"] = database_url
+        dispose_engines()
+        Base.metadata.create_all(get_engine(database_url))
+        with session_scope(database_url) as dbs:
+          dbs.add(User(id=uuid.uuid4(), full_name="Member", email="member@example.test", password_hash=webapp._hash_pw("SafeYatra-password-42")))
         client = webapp.app.test_client()
+        csrf = client.get("/api/auth/me").json["csrf_token"]
         with client.session_transaction() as sess:
           sess["prelogin"] = "stale"
-        response = client.post("/api/auth/login",json={"email":"member@example.test","password":"password-123"})
+        response = client.post("/api/auth/login",json={"email":"member@example.test","password":"SafeYatra-password-42"}, headers={"X-CSRF-Token":csrf})
         self.assertEqual(response.status_code,200)
         self.assertEqual(client.get("/api/auth/me").json["email"],"member@example.test")
         cookie=response.headers.get("Set-Cookie","").lower()
@@ -119,7 +126,8 @@ class FinalFeatureTests(unittest.TestCase):
         self.assertIn("samesite=lax",cookie)
         with client.session_transaction() as sess: self.assertNotIn("prelogin",sess)
       finally:
-        webapp.USERS_FILE = original
+        webapp.app.config["DATABASE_URL"] = original
+        dispose_engines()
 
   def test_production_requires_environment_secret(self):
     env=os.environ.copy(); env["APP_ENV"]="production"; env.pop("SECRET_KEY",None)

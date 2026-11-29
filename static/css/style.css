@@ -1229,6 +1229,22 @@ input[type="range"] {
   background: var(--g-blue-light);
 }
 
+.saved-record-row { justify-content: space-between; cursor: default; }
+.saved-record-open {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--g-text);
+  text-align: left; font: inherit; cursor: pointer; overflow-wrap: anywhere;
+}
+.saved-record-delete {
+  flex: 0 0 auto; border: 0; border-radius: 5px; padding: 5px 7px;
+  background: transparent; color: #b3261e; font-size: 11px; cursor: pointer;
+}
+.saved-record-delete:hover { background: #fce8e6; }
+.save-route-action { width: 100%; margin-top: 12px; }
+.auth-status-message, #routeSaveFeedback.success { color: #137333; background: #e6f4ea; }
+.auth-status-message:not(.success) { color: #8a4b08; background: #fef7e0; }
+.auth-status-message { padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.4; margin: 8px 0; }
+.saved-header-row.mt-4 { margin-top: 18px; }
+
 .empty-state {
   font-size: 12px;
   color: var(--g-text-tertiary);

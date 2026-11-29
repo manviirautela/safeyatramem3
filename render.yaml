@@ -5,7 +5,7 @@ services:
     plan: free
     branch: main
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app
+    startCommand: sh -c 'python scripts/safe_migrate.py; exec gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app'
     healthCheckPath: /healthz
     envVars:
       - key: APP_ENV
@@ -14,3 +14,9 @@ services:
         generateValue: true
       - key: COOKIE_SECURE
         value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: APP_DB_PASSWORD
+        sync: false

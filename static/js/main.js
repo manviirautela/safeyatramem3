@@ -6,6 +6,26 @@
 
 "use strict";
 
+let authCsrfToken = "";
+
+async function ensureAuthToken() {
+  if (authCsrfToken) return authCsrfToken;
+  const response = await fetch("/api/auth/me");
+  const data = await response.json();
+  authCsrfToken = data.csrf_token || "";
+  return authCsrfToken;
+}
+
+async function authFetch(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    await ensureAuthToken();
+    headers["X-CSRF-Token"] = authCsrfToken;
+  }
+  return fetch(url, { ...options, headers });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Initialize Map centered on Chamoli
   window.SafeYatraMap.initSafeYatraMap();
@@ -138,10 +158,10 @@ function attachSuggestionClicks() {
       dropdown.classList.add("hidden");
 
       // Log to recent searches in background
-      fetch("/api/auth/log-search", {
+      authFetch("/api/auth/log-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: name })
+        body: JSON.stringify({ query: name, selected_location: { name, lat, lon } })
       });
 
       // Fly map to place and show place detail card
@@ -230,125 +250,128 @@ function openPanelTab(tabId) {
 
 // ── Authentication & User Account System ───────────────────────────────────
 
+function setAuthMessage(message, success = false) {
+  ["authStatusFeedback", "profileStatusFeedback"].forEach(id => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    element.textContent = message;
+    element.classList.toggle("hidden", !message);
+    element.classList.toggle("success", success);
+  });
+}
+
+function setFormFeedback(element, message) {
+  element.textContent = message;
+  element.classList.toggle("hidden", !message);
+}
+
 function initAuthSystem() {
   const modalOverlay = document.getElementById("authModalOverlay");
-  const openModalBtn = document.getElementById("btnOpenAccountModal");
-  const closeModalBtn = document.getElementById("btnCloseAuthModal");
-  const tabLogin = document.getElementById("tabBtnLogin");
-  const tabSignup = document.getElementById("tabBtnSignup");
   const loginForm = document.getElementById("loginForm");
   const signupForm = document.getElementById("signupForm");
-  const guestView = document.getElementById("authGuestView");
-  const profileView = document.getElementById("authProfileView");
-  const btnLogout = document.getElementById("btnLogout");
 
-  openModalBtn.addEventListener("click", () => {
+  document.getElementById("btnOpenAccountModal").addEventListener("click", () => {
     modalOverlay.classList.remove("hidden");
     checkAuthStatus();
   });
+  document.getElementById("btnCloseAuthModal").addEventListener("click", () => modalOverlay.classList.add("hidden"));
+  modalOverlay.addEventListener("click", event => { if (event.target === modalOverlay) modalOverlay.classList.add("hidden"); });
 
-  closeModalBtn.addEventListener("click", () => {
-    modalOverlay.classList.add("hidden");
+  document.getElementById("tabBtnLogin").addEventListener("click", () => {
+    document.getElementById("tabBtnLogin").classList.add("active");
+    document.getElementById("tabBtnSignup").classList.remove("active");
+    loginForm.classList.remove("hidden"); signupForm.classList.add("hidden");
+  });
+  document.getElementById("tabBtnSignup").addEventListener("click", () => {
+    document.getElementById("tabBtnSignup").classList.add("active");
+    document.getElementById("tabBtnLogin").classList.remove("active");
+    signupForm.classList.remove("hidden"); loginForm.classList.add("hidden");
   });
 
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) modalOverlay.classList.add("hidden");
-  });
-
-  tabLogin.addEventListener("click", () => {
-    tabLogin.classList.add("active");
-    tabSignup.classList.remove("active");
-    loginForm.classList.remove("hidden");
-    signupForm.classList.add("hidden");
-  });
-
-  tabSignup.addEventListener("click", () => {
-    tabSignup.classList.add("active");
-    tabLogin.classList.remove("active");
-    signupForm.classList.remove("hidden");
-    loginForm.classList.add("hidden");
-  });
-
-  loginForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const email = document.getElementById("loginEmail").value.trim();
-    const pw = document.getElementById("loginPassword").value;
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = loginForm.querySelector('button[type="submit"]');
     const feedback = document.getElementById("loginFeedback");
-
+    button.disabled = true; button.textContent = "Signing in…";
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password: pw })
-      });
-      const data = await res.json();
-      if (!res.ok || data.status === "error") {
-        feedback.textContent = data.message || "Login failed.";
-        feedback.classList.remove("hidden");
-        return;
-      }
-      feedback.classList.add("hidden");
-      checkAuthStatus();
-    } catch (err) {
-      feedback.textContent = "Server connection error.";
-      feedback.classList.remove("hidden");
-    }
+      const response = await authFetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: document.getElementById("loginEmail").value.trim(), password: document.getElementById("loginPassword").value }) });
+      const data = await response.json();
+      if (!response.ok) { setFormFeedback(feedback, data.message || "Sign in failed."); return; }
+      authCsrfToken = data.csrf_token || "";
+      document.getElementById("loginPassword").value = "";
+      setFormFeedback(feedback, ""); setAuthMessage("Signed in. Your saved SafeYatra data is synced.", true);
+      await checkAuthStatus(); await loadSavedPlacesAndRecents();
+    } catch (error) { setFormFeedback(feedback, "Account service is unavailable. Please try again shortly."); }
+    finally { button.disabled = false; button.innerHTML = "Sign In to Safe Yatra"; }
   });
 
-  signupForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = document.getElementById("signupName").value.trim();
-    const email = document.getElementById("signupEmail").value.trim();
-    const pw = document.getElementById("signupPassword").value;
+  signupForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = signupForm.querySelector('button[type="submit"]');
     const feedback = document.getElementById("signupFeedback");
-
+    button.disabled = true; button.textContent = "Creating account…";
     try {
-      const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password: pw })
-      });
-      const data = await res.json();
-      if (!res.ok || data.status === "error") {
-        feedback.textContent = data.message || "Registration failed.";
-        feedback.classList.remove("hidden");
-        return;
-      }
-      feedback.classList.add("hidden");
-      checkAuthStatus();
-    } catch (err) {
-      feedback.textContent = "Server connection error.";
-      feedback.classList.remove("hidden");
-    }
+      const response = await authFetch("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: document.getElementById("signupName").value.trim(), email: document.getElementById("signupEmail").value.trim(), password: document.getElementById("signupPassword").value }) });
+      const data = await response.json();
+      if (!response.ok) { setFormFeedback(feedback, data.message || "Account creation failed."); return; }
+      authCsrfToken = data.csrf_token || "";
+      document.getElementById("signupPassword").value = "";
+      setFormFeedback(feedback, ""); setAuthMessage("Account created. Your SafeYatra profile is ready.", true);
+      await checkAuthStatus(); await loadSavedPlacesAndRecents();
+    } catch (error) { setFormFeedback(feedback, "Account service is unavailable. Please try again shortly."); }
+    finally { button.disabled = false; button.innerHTML = "Create Free Account"; }
   });
 
-  btnLogout.addEventListener("click", async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    checkAuthStatus();
+  document.getElementById("btnLogout").addEventListener("click", async () => {
+    try {
+      const response = await authFetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) { setAuthMessage("Sign out could not reach account storage. Try again shortly."); return; }
+      authCsrfToken = ""; setAuthMessage("You are signed out.", true); await checkAuthStatus();
+    } catch (error) { setAuthMessage("Account service is unavailable. Please try again shortly."); }
   });
 
   document.getElementById("btnSaveThisPlace").addEventListener("click", async () => {
     const place = window.SafeYatraMap.getCurrentPlace();
     if (!place) return;
-    const res = await fetch("/api/auth/save-place", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: place.title,
-        lat: place.lat,
-        lon: place.lon
-      })
-    });
-    if (res.status === 401) {
-      alert("Please sign in or create an account to save places.");
-      modalOverlay.classList.remove("hidden");
-    } else {
-      alert(`Saved "${place.title}" to your Safe Yatra places.`);
-    }
+    const button = document.getElementById("btnSaveThisPlace");
+    button.disabled = true;
+    try {
+      const response = await authFetch("/api/auth/save-place", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: place.title, lat: place.lat, lon: place.lon }) });
+      const data = await response.json();
+      if (response.status === 401) { modalOverlay.classList.remove("hidden"); setAuthMessage("Sign in to save this place."); }
+      else if (!response.ok) setAuthMessage(data.message || "Could not save this place.");
+      else { setAuthMessage(`Saved ${place.title} to your places.`, true); await loadSavedPlacesAndRecents(); }
+    } catch (error) { setAuthMessage("Account service is unavailable. Please try again shortly."); }
+    finally { button.disabled = false; }
+  });
+
+  document.getElementById("btnSaveRoute").addEventListener("click", async () => {
+    const selection = window.SafeYatraRoute.getActiveRouteForSave();
+    const feedback = document.getElementById("routeSaveFeedback");
+    if (!selection) { setFormFeedback(feedback, "Calculate a route before saving it."); return; }
+    const button = document.getElementById("btnSaveRoute"); button.disabled = true;
+    try {
+      const response = await authFetch("/api/auth/save-route", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selection) });
+      const data = await response.json();
+      if (!response.ok) setFormFeedback(feedback, data.message || "Could not save route.");
+      else { setFormFeedback(feedback, "Calculated route saved to your account."); feedback.classList.add("success"); await loadSavedPlacesAndRecents(); }
+    } catch (error) { setFormFeedback(feedback, "Account service is unavailable. Please try again shortly."); }
+    finally { button.disabled = false; }
   });
 
   document.getElementById("btnRefreshSaved").addEventListener("click", loadSavedPlacesAndRecents);
-
+  document.getElementById("btnClearSearchHistory").addEventListener("click", async () => {
+    if (!window.confirm("Clear your recent SafeYatra searches?")) return;
+    try {
+      const response = await authFetch("/api/auth/search-history", { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) { setAuthMessage(data.message || "Could not clear search history."); return; }
+      setAuthMessage("Recent searches cleared.", true); await loadSavedPlacesAndRecents();
+    } catch (error) { setAuthMessage("Account service is unavailable. Please try again shortly."); }
+  });
   checkAuthStatus();
 }
 
@@ -356,66 +379,95 @@ async function checkAuthStatus() {
   const guestView = document.getElementById("authGuestView");
   const profileView = document.getElementById("authProfileView");
   const userIcon = document.querySelector(".account-action-btn");
-
   try {
-    const res = await fetch("/api/auth/me");
-    const data = await res.json();
-
+    const response = await fetch("/api/auth/me");
+    const data = await response.json();
+    if (!response.ok) { setAuthMessage(data.message || "Account storage is unavailable. Map and routing remain available."); return; }
+    authCsrfToken = data.csrf_token || authCsrfToken;
     if (data.status === "ok") {
-      guestView.classList.add("hidden");
-      profileView.classList.remove("hidden");
+      guestView.classList.add("hidden"); profileView.classList.remove("hidden");
       document.getElementById("profileNameDisplay").textContent = data.name;
       document.getElementById("profileEmailDisplay").textContent = data.email;
       document.getElementById("profileSavedCount").textContent = data.saved_places?.length || 0;
       document.getElementById("profileSearchCount").textContent = data.recent_searches?.length || 0;
-      userIcon.innerHTML = `<i class="fa-solid fa-circle-user" style="color:#1a73e8;"></i>`;
+      userIcon.innerHTML = '<i class="fa-solid fa-circle-user" style="color:#1a73e8;"></i>';
+      if (document.getElementById("tab-saved").classList.contains("active")) renderAccountData(data);
     } else {
-      guestView.classList.remove("hidden");
-      profileView.classList.add("hidden");
-      userIcon.innerHTML = `<i class="fa-regular fa-circle-user"></i>`;
+      guestView.classList.remove("hidden"); profileView.classList.add("hidden");
+      userIcon.innerHTML = '<i class="fa-regular fa-circle-user"></i>';
     }
-  } catch (err) {
-    console.warn("Auth check error:", err);
-  }
+  } catch (error) { setAuthMessage("Account service is unavailable. Map and routing remain available."); }
+}
+
+function makeListItem(label, className = "saved-item") {
+  const item = document.createElement("li"); item.className = className;
+  const text = document.createElement("span"); text.textContent = label; item.appendChild(text);
+  return item;
+}
+
+function addActionButton(parent, label, className, action, title = label) {
+  const button = document.createElement("button"); button.type = "button"; button.className = className;
+  button.textContent = label; button.title = title; button.addEventListener("click", action); parent.appendChild(button);
+  return button;
+}
+
+function renderAccountData(data) {
+  const savedUl = document.getElementById("savedPlacesList");
+  const routesUl = document.getElementById("savedRoutesList");
+  const historyUl = document.getElementById("recentSearchesList");
+  savedUl.replaceChildren(); routesUl.replaceChildren(); historyUl.replaceChildren();
+  (data.saved_places || []).forEach(place => {
+    const item = document.createElement("li"); item.className = "saved-item saved-record-row";
+    const open = addActionButton(item, place.name, "saved-record-open", () => {
+      window.SafeYatraRoute.setCoordinate("dest", Number(place.lat), Number(place.lon), place.name);
+      openPanelTab("tab-directions");
+    }, `Set ${place.name} as destination`);
+    open.classList.add("saved-record-open");
+    addActionButton(item, "Delete", "saved-record-delete", async () => {
+      const response = await authFetch(`/api/auth/saved-places/${encodeURIComponent(place.id)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) setAuthMessage(result.message || "Could not delete saved place.");
+      else { setAuthMessage("Saved place deleted.", true); await loadSavedPlacesAndRecents(); }
+    }, `Delete ${place.name}`);
+    savedUl.appendChild(item);
+  });
+  if (!savedUl.children.length) savedUl.innerHTML = '<li class="empty-state">No saved places yet. Save locations from search results.</li>';
+
+  (data.saved_routes || []).forEach(route => {
+    const item = document.createElement("li"); item.className = "saved-item saved-record-row";
+    const score = route.risk_score == null ? "Exposure unavailable" : `Exposure ${Number(route.risk_score).toFixed(1)} · ${route.risk_coverage_pct == null ? "coverage unknown" : `${Number(route.risk_coverage_pct).toFixed(1)}% coverage`}`;
+    addActionButton(item, `${route.start_name} → ${route.destination_name} · ${Number(route.distance_km).toFixed(2)} km · ${score}`, "saved-record-open", () => window.SafeYatraRoute.showSavedRoute(route), "Reopen saved route on map");
+    addActionButton(item, "Delete", "saved-record-delete", async () => {
+      const response = await authFetch(`/api/auth/saved-routes/${encodeURIComponent(route.id)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) setAuthMessage(result.message || "Could not delete saved route.");
+      else { setAuthMessage("Saved route deleted.", true); await loadSavedPlacesAndRecents(); }
+    }, "Delete saved route");
+    routesUl.appendChild(item);
+  });
+  if (!routesUl.children.length) routesUl.innerHTML = '<li class="empty-state">No saved routes yet. Calculate and save a route to keep it here.</li>';
+
+  (data.search_history || []).forEach(entry => {
+    const item = makeListItem(entry.query, "recent-item saved-record-row");
+    if (entry.selected_location) item.title = `${entry.selected_location.name} · ${entry.selected_location.lat}, ${entry.selected_location.lon}`;
+    addActionButton(item, "Search", "saved-record-open", () => {
+      const input = document.getElementById("mainSearchInput"); input.value = entry.query;
+      fetchSuggestions(entry.query); openPanelTab("tab-directions");
+    }, "Search this place again");
+    historyUl.appendChild(item);
+  });
+  if (!historyUl.children.length) historyUl.innerHTML = '<li class="empty-state">No search history recorded.</li>';
 }
 
 async function loadSavedPlacesAndRecents() {
-  const savedUl = document.getElementById("savedPlacesList");
-  const recentsUl = document.getElementById("recentSearchesList");
-
   try {
-    const res = await fetch("/api/auth/me");
-    const data = await res.json();
-
-    if (data.status === "ok") {
-      if (data.saved_places && data.saved_places.length > 0) {
-        savedUl.innerHTML = data.saved_places.map(p => `
-          <li class="saved-item" onclick="window.SafeYatraRoute.setCoordinate('dest', ${p.lat}, ${p.lon}, '${escapeHtml(p.name)}'); window.SafeYatraMain.openPanelTab('tab-directions');">
-            <i class="fa-solid fa-bookmark" style="color:#1a73e8;"></i>
-            <span>${escapeHtml(p.name)}</span>
-          </li>
-        `).join("");
-      } else {
-        savedUl.innerHTML = `<li class="empty-state">No saved places yet. Save locations from search or road popups.</li>`;
-      }
-
-      if (data.recent_searches && data.recent_searches.length > 0) {
-        recentsUl.innerHTML = data.recent_searches.map(q => `
-          <li class="recent-item" onclick="document.getElementById('mainSearchInput').value='${escapeHtml(q)}'; window.SafeYatraMain.fetchSuggestions('${escapeHtml(q)}');">
-            <i class="fa-solid fa-clock-rotate-left" style="color:#80868b;"></i>
-            <span>${escapeHtml(q)}</span>
-          </li>
-        `).join("");
-      } else {
-        recentsUl.innerHTML = `<li class="empty-state">No search history recorded.</li>`;
-      }
-    } else {
-      savedUl.innerHTML = `<li class="empty-state">Sign in to save and sync favourite destinations.</li>`;
-      recentsUl.innerHTML = `<li class="empty-state">Sign in to retain your recent navigation searches.</li>`;
-    }
-  } catch (err) {
-    console.warn("Failed to load saved items:", err);
-  }
+    const response = await fetch("/api/auth/me");
+    const data = await response.json();
+    if (data.csrf_token) authCsrfToken = data.csrf_token;
+    if (response.ok && data.status === "ok") renderAccountData(data);
+    else if (response.status === 401) setAuthMessage("Sign in to view your saved SafeYatra data.");
+    else setAuthMessage(data.message || "Account storage is unavailable. Try again shortly.");
+  } catch (error) { setAuthMessage("Account service is unavailable. Please try again shortly."); }
 }
 
 function escapeHtml(str) {

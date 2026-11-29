@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "screenshots" / "final"
-BASE = "http://127.0.0.1:5001"
+BASE = os.environ.get("SAFETYRA_BASE_URL", "http://127.0.0.1:5012")
 CHROME = Path(os.environ.get("SAFETYRA_BROWSER_PATH", r"C:\Program Files\Google\Chrome\Application\chrome.exe"))
 
 

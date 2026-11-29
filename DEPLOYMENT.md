@@ -18,17 +18,20 @@ gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} app:
 
 One worker is the conservative default: the app builds a 76k-node road graph and spatial index at startup and keeps them in memory. Startup takes several seconds. Additional workers each duplicate that memory. Configure the host's health check to request `/healthz` after startup.
 
-`Procfile` provides the generic WSGI start command. The Render Blueprint in `render.yaml` tracks `main`; it provisions a free Python web service at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com), with generated `SECRET_KEY`, `APP_ENV=production`, secure HTTPS cookies and `/healthz` check. Render confirmed the latest `main` deployment live on 2026-11-29. The free instance sleeps when idle and can take 50 seconds or more to wake. Its 512 MB RAM and lack of persistent disk make this a public demonstration deployment, not durable account hosting. App data is committed under `static/data/`; registrations and saved places in `users.json` are ephemeral and are lost on redeploy/restart. No paid hosting service is selected.
+`Procfile` provides the generic WSGI start command. The Render Blueprint in `render.yaml` tracks `main`; it provisions a free Python web service at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com), with generated `SECRET_KEY`, `APP_ENV=production`, secure HTTPS cookies and `/healthz` check. Render confirmed the latest `main` deployment live on 2026-11-29. The free instance sleeps when idle and can take 50 seconds or more to wake. Its 512 MB RAM and lack of persistent disk make this a public demonstration deployment, not durable account hosting. GIS data is committed under `static/data/`. Account records, saved places/routes and search history are stored in Supabase PostgreSQL when the database environment is configured. Supabase Free projects can pause after inactivity and do not include automatic backups; Render Free services also sleep. No paid hosting service is selected.
 
 ## Environment variables
 
 - `SECRET_KEY`: persistent, randomly generated secret for Flask sessions. Set in the host secret store; do not use the per-process development fallback in production.
 - `COOKIE_SECURE=true`: enable when the public app is served over HTTPS. HTTP-only and `SameSite=Lax` cookies are enabled by default.
 - `PORT`: service port, commonly supplied by the hosting platform.
+- `DATABASE_URL`: Supabase session-pooler URL for the restricted `safeyatra_app` role (IPv4-compatible), with `sslmode=require`.
+- `MIGRATION_DATABASE_URL`: Supabase session-pooler URL for the database owner, used only by startup migrations.
+- `APP_DB_PASSWORD`: unique random password (24+ characters) for the restricted runtime role, provisioned by migration `20261129_0002`.
 - `FLASK_DEBUG`: leave unset or `false` in production. The built-in server is not a production server.
 - `APP_ENV=production`: makes startup fail if `SECRET_KEY` is absent and enables secure cookies by default.
 
-Never commit `.env`, account records, access tokens or private keys. `users.json` is ignored by Git and created at runtime. The current file-backed login store is suitable only for a single-instance demonstration; replace it with a managed database and add account recovery/rate-limiting controls before public multi-instance use. Previous development history contained local account hashes; do not restore old account data, and arrange password resets for any real accounts that used those records.
+Never commit `.env`, database URLs, account records, access tokens or private keys. The application does not create or fall back to `users.json`. If database variables are absent or Supabase is unreachable, account endpoints return a clear 503 response while map, routing and analytics remain available. Database migrations run at Render startup; check logs for migration errors before relying on account persistence. The optional legacy importer only works with a trusted file explicitly supplied by an operator; no such file was present in this checkout, so no old accounts were imported.
 
 ## GIS source and optional overlay rebuild
 
@@ -65,4 +68,4 @@ The verified Kasba Ghat blackspot corridor is committed in `static/data/accident
 
 ## Hosting selection
 
-The application is deployed at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com) using Render's free Python web service. This instance passed the deployment smoke tests and public browser checks recorded in `FINAL_TEST_REPORT.md`. Free service limitations apply: it may sleep between visits, resources are limited, and account JSON data is ephemeral. No paid plan is used.
+The application is deployed at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com) using Render's free Python web service. This instance passed the deployment smoke tests and public browser checks recorded in `FINAL_TEST_REPORT.md`. The PostgreSQL-backed account service requires the three database environment variables above; verify `/healthz` and database migration logs after deployment. Supabase Free can pause after inactivity and has no automatic backups. Keep an independent backup before relying on saved account data. No paid plan is used.

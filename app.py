@@ -14,10 +14,28 @@ import time
 import re
 import csv
 import threading
+import uuid
+from collections import defaultdict, deque
+from datetime import timedelta
 from pathlib import Path
 from functools import wraps
+from urllib.parse import urlparse
+from types import SimpleNamespace
 from flask import (Flask, jsonify, render_template, request, session)
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import IntegrityError
+
+from database import (
+    DatabaseIntegrityError,
+    DatabaseUnavailable,
+    SavedPlace,
+    SavedRoute,
+    SearchHistory,
+    User,
+    session_scope,
+)
 
 try:
     import networkx as nx
@@ -42,6 +60,7 @@ except ImportError:
     logging.warning("scipy not installed. pip install scipy")
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 IS_PRODUCTION = os.environ.get("APP_ENV", "").strip().lower() == "production"
 configured_secret = os.environ.get("SECRET_KEY")
 if IS_PRODUCTION and not configured_secret:
@@ -51,12 +70,14 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true" if IS_PRODUCTION else "false").lower() in {"1", "true", "yes"},
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    MAX_CONTENT_LENGTH=4 * 1024 * 1024,
+    DATABASE_URL=os.environ.get("DATABASE_URL"),
 )
 logging.basicConfig(level=logging.INFO)
 
 BASE_DIR = Path(__file__).parent
 DATA_DIR  = BASE_DIR / "static" / "data"
-USERS_FILE = BASE_DIR / "users.json"
 DISTRICT_ROADS_DATA = None
 DISTRICT_EXPOSURE_DATA = None
 
@@ -615,18 +636,8 @@ VERIFIED_CHAMOLI_SETTLEMENTS = [
 ]
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 4. USER STORE & SESSIONS
+# 4. USER DATABASE & SESSIONS
 # ─────────────────────────────────────────────────────────────────────────────
-
-def _load_users():
-    if not USERS_FILE.exists():
-        return {}
-    with open(USERS_FILE, encoding="utf-8") as f:
-        return json.load(f)
-
-def _save_users(users):
-    with open(USERS_FILE, "w", encoding="utf-8") as f:
-        json.dump(users, f, indent=2)
 
 def _hash_pw(pw: str) -> str:
     return generate_password_hash(pw, method="scrypt")
@@ -645,6 +656,9 @@ def _verify_pw(pw: str, stored_hash: str) -> tuple[bool, bool]:
         return matches, matches
     return False, False
 
+
+_DUMMY_PASSWORD_HASH = _hash_pw("safe-yatra-login-timing-placeholder")
+
 def login_required(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -652,6 +666,131 @@ def login_required(f):
             return jsonify({"status": "error", "message": "Login required"}), 401
         return f(*args, **kwargs)
     return wrapper
+
+
+_RATE_LIMITS: dict[str, deque] = defaultdict(deque)
+_RATE_LIMIT_LOCK = threading.Lock()
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
+
+
+def _allow_attempt(bucket: str, limit: int, seconds: int) -> bool:
+    now = time.monotonic()
+    with _RATE_LIMIT_LOCK:
+        attempts = _RATE_LIMITS[bucket]
+        while attempts and now - attempts[0] >= seconds:
+            attempts.popleft()
+        if len(attempts) >= limit:
+            return False
+        attempts.append(now)
+        return True
+
+
+def rate_limited(limit: int, seconds: int):
+    def decorate(f):
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            bucket = f"{request.endpoint}:{request.remote_addr or 'unknown'}"
+            if not _allow_attempt(bucket, limit, seconds):
+                response = jsonify({"status": "error", "message": "Too many attempts. Please wait and try again."})
+                response.status_code = 429
+                response.headers["Retry-After"] = str(seconds)
+                return response
+            return f(*args, **kwargs)
+        return wrapper
+    return decorate
+
+
+def csrf_protected(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        origin = request.headers.get("Origin")
+        if origin and urlparse(origin).netloc.lower() != request.host.lower():
+            return jsonify({"status": "error", "message": "Cross-origin request rejected."}), 403
+        if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
+            return jsonify({"status": "error", "message": "Cross-origin request rejected."}), 403
+        expected = session.get("csrf_token", "")
+        supplied = request.headers.get("X-CSRF-Token", "")
+        if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            return jsonify({"status": "error", "message": "Session security token expired. Refresh and try again."}), 403
+        return f(*args, **kwargs)
+    return wrapper
+
+
+def _csrf_token() -> str:
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+def _json_body() -> dict:
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _normalized_email(value: object) -> str:
+    return value.strip().casefold() if isinstance(value, str) else ""
+
+
+def _valid_email(email: str) -> bool:
+    return email.isascii() and len(email) <= 254 and bool(_EMAIL_RE.fullmatch(email))
+
+
+def _session_user_id() -> uuid.UUID | None:
+    value = (session.get("user") or {}).get("id")
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _set_database_user(dbs, user_id: uuid.UUID) -> None:
+    if dbs.bind.dialect.name == "postgresql":
+        dbs.execute(text("SELECT set_config('app.user_id', :user_id, true)"), {"user_id": str(user_id)})
+
+
+def _find_user_by_email(dbs, email: str):
+    if dbs.bind.dialect.name == "postgresql":
+        row = dbs.execute(
+            text("SELECT id, full_name, email, password_hash FROM public.safeyatra_user_by_email(:email)"),
+            {"email": email},
+        ).mappings().first()
+        return SimpleNamespace(**dict(row)) if row else None
+    return dbs.scalar(select(User).where(func.lower(User.email) == email))
+
+
+def _serialize_place(place: SavedPlace) -> dict:
+    return {"id": str(place.id), "name": place.name, "lat": place.latitude, "lon": place.longitude,
+            "created_at": place.created_at.isoformat() if place.created_at else None}
+
+
+def _serialize_route(route: SavedRoute) -> dict:
+    return {"id": str(route.id), "start_name": route.start_name, "destination_name": route.destination_name,
+            "source_lat": route.source_latitude, "source_lon": route.source_longitude,
+            "destination_lat": route.destination_latitude, "destination_lon": route.destination_longitude,
+            "distance_km": route.distance_km, "risk_score": route.exposure_index,
+            "risk_coverage_pct": route.exposure_coverage, "route_type": route.route_type,
+            "route_geometry": route.route_geometry,
+            "created_at": route.created_at.isoformat() if route.created_at else None}
+
+
+def _route_signature(feature: dict, context: dict, route_type: str) -> str:
+    payload = json.dumps({"feature": feature, "context": context, "route_type": route_type}, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hmac.new(app.secret_key.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _route_context_tokenize(response: dict, source_label: str, destination_label: str,
+                            source_lat: float, source_lon: float, destination_lat: float, destination_lon: float) -> None:
+    context = {"source_label": source_label[:160], "destination_label": destination_label[:160],
+               "source_lat": source_lat, "source_lon": source_lon,
+               "destination_lat": destination_lat, "destination_lon": destination_lon,
+               "issued_at": int(time.time())}
+    response["save_context"] = context
+    for route_type in ("shortest", "alternative"):
+        feature = (response.get("routes") or {}).get(route_type)
+        if isinstance(feature, dict):
+            feature.setdefault("properties", {})["save_token"] = _route_signature(feature, context, route_type)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. PAGE ROUTES
@@ -1222,7 +1361,7 @@ def api_find_route():
             "message": "Chamoli road network is not initialized. Check static/data/roads.geojson."
         }), 404
 
-    body = request.get_json(force=True, silent=True) or {}
+    body = _json_body()
     try:
         src_lat = float(body["source_lat"])
         src_lon = float(body["source_lon"])
@@ -1532,108 +1671,246 @@ def api_find_route():
         if coverage is not None and coverage < 100:
             route_warnings.append(f"{route_label}: susceptibility values are attached to {coverage}% of mapped road distance; the rest has no matched value.")
 
-    return jsonify({
+    result = {
         "status": "ok",
         "routes": routes,
         "boundary_warnings": boundary_warnings,
         "route_warnings": route_warnings,
         "source": {"lat": src_lat, "lon": src_lon, "snap_distance_m": round(src_snap_m)},
         "destination": {"lat": dst_lat, "lon": dst_lon, "snap_distance_m": round(dst_snap_m)}
-    })
+    }
+    _route_context_tokenize(
+        result,
+        str(body.get("source_label") or "Starting point"),
+        str(body.get("destination_label") or "Destination"),
+        src_lat, src_lon, dst_lat, dst_lon,
+    )
+    return jsonify(result)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 9. AUTHENTICATION & USER MANAGEMENT
 # ─────────────────────────────────────────────────────────────────────────────
 
 @app.route("/api/auth/signup", methods=["POST"])
+@csrf_protected
+@rate_limited(5, 3600)
 def api_signup():
-    data = request.get_json(force=True, silent=True) or {}
-    name = (data.get("name") or "").strip()
-    email = (data.get("email") or "").strip().lower()
-    pw = data.get("password") or ""
-    if not name or not email or not pw:
-        return jsonify({"status": "error", "message": "All fields required"}), 400
-    if len(pw) < 6:
-        return jsonify({"status": "error", "message": "Password must be ≥ 6 characters"}), 400
-    users = _load_users()
-    if email in users:
+    data = _json_body()
+    name = data.get("name", "").strip() if isinstance(data.get("name"), str) else ""
+    email = _normalized_email(data.get("email"))
+    pw = data.get("password") if isinstance(data.get("password"), str) else ""
+    if not name or len(name) > 120 or not _valid_email(email) or not pw:
+        return jsonify({"status": "error", "message": "Enter a name (up to 120 characters), valid email and password."}), 400
+    if len(pw) < 12 or len(pw) > 256:
+        return jsonify({"status": "error", "message": "Password must be between 12 and 256 characters."}), 400
+    user = User(id=uuid.uuid4(), full_name=name, email=email, password_hash=_hash_pw(pw))
+    try:
+        with session_scope(app.config.get("DATABASE_URL"), user_id=user.id) as dbs:
+            if dbs.bind.dialect.name != "postgresql" and dbs.scalar(select(User.id).where(func.lower(User.email) == email)):
+                return jsonify({"status": "error", "message": "Email already registered"}), 409
+            dbs.add(user)
+    except DatabaseIntegrityError:
         return jsonify({"status": "error", "message": "Email already registered"}), 409
-    users[email] = {
-        "name": name,
-        "email": email,
-        "pw_hash": _hash_pw(pw),
-        "saved_places": [],
-        "saved_routes": [],
-        "recent_searches": [],
-        "created": int(time.time())
-    }
-    _save_users(users)
-    session["user"] = {"email": email, "name": name}
-    return jsonify({"status": "ok", "name": name, "email": email})
+    session.clear()
+    session["user"] = {"id": str(user.id), "email": email, "name": name}
+    session.permanent = True
+    _csrf_token()
+    return jsonify({"status": "ok", "name": name, "email": email, "csrf_token": session["csrf_token"]})
 
 @app.route("/api/auth/login", methods=["POST"])
+@csrf_protected
+@rate_limited(10, 300)
 def api_login():
-    data = request.get_json(force=True, silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    pw = data.get("password") or ""
-    users = _load_users()
-    u = users.get(email)
-    valid_password, needs_rehash = _verify_pw(pw, u.get("pw_hash", "") if u else "")
-    if not u or not valid_password:
+    data = _json_body()
+    email = _normalized_email(data.get("email"))
+    pw = data.get("password") if isinstance(data.get("password"), str) else ""
+    if not _valid_email(email) or not pw or len(pw) > 256:
         return jsonify({"status": "error", "message": "Invalid email or password"}), 401
-    if needs_rehash:
-        u["pw_hash"] = _hash_pw(pw)
-        _save_users(users)
+    with session_scope(app.config.get("DATABASE_URL")) as dbs:
+        user = _find_user_by_email(dbs, email)
+        # Keep response and expensive hash work similar for unknown accounts.
+        stored_hash = user.password_hash if user else _DUMMY_PASSWORD_HASH
+        valid_password, needs_rehash = _verify_pw(pw, stored_hash)
+        if not user or not valid_password:
+            return jsonify({"status": "error", "message": "Invalid email or password"}), 401
+        if needs_rehash:
+            _set_database_user(dbs, user.id)
+            dbs.execute(update(User).where(User.id == user.id).values(password_hash=_hash_pw(pw), updated_at=func.now()))
+        user_id, name = user.id, user.full_name
     session.clear()
-    session["user"] = {"email": email, "name": u["name"]}
-    return jsonify({"status": "ok", "name": u["name"], "email": email})
+    session["user"] = {"id": str(user_id), "email": email, "name": name}
+    session.permanent = True
+    _csrf_token()
+    return jsonify({"status": "ok", "name": name, "email": email, "csrf_token": session["csrf_token"]})
 
 @app.route("/api/auth/logout", methods=["POST"])
+@csrf_protected
 def api_logout():
-    session.pop("user", None)
+    session.clear()
     return jsonify({"status": "ok"})
 
 @app.route("/api/auth/me")
 def api_me():
     u = session.get("user")
     if not u:
-        return jsonify({"status": "guest"})
-    users = _load_users()
-    full = users.get(u["email"], {})
+        return jsonify({"status": "guest", "csrf_token": _csrf_token()})
+    user_id = _session_user_id()
+    if user_id is None:
+        session.clear()
+        return jsonify({"status": "guest", "csrf_token": _csrf_token()})
+    with session_scope(app.config.get("DATABASE_URL"), user_id=user_id) as dbs:
+        user = dbs.get(User, user_id)
+        if not user:
+            session.clear()
+            return jsonify({"status": "guest", "csrf_token": _csrf_token()})
+        places = dbs.scalars(select(SavedPlace).where(SavedPlace.user_id == user_id).order_by(SavedPlace.created_at.desc()).limit(100)).all()
+        routes = dbs.scalars(select(SavedRoute).where(SavedRoute.user_id == user_id).order_by(SavedRoute.created_at.desc()).limit(100)).all()
+        searches = dbs.scalars(select(SearchHistory).where(SearchHistory.user_id == user_id).order_by(SearchHistory.created_at.desc()).limit(20)).all()
     return jsonify({
         "status": "ok",
-        "name": u["name"],
-        "email": u["email"],
-        "saved_places": full.get("saved_places", []),
-        "saved_routes": full.get("saved_routes", []),
-        "recent_searches": full.get("recent_searches", [])[-10:]
+        "name": user.full_name,
+        "email": user.email,
+        "csrf_token": _csrf_token(),
+        "saved_places": [_serialize_place(row) for row in places],
+        "saved_routes": [_serialize_route(row) for row in routes],
+        "recent_searches": [row.query for row in searches],
+        "search_history": [{"id": str(row.id), "query": row.query, "selected_location": row.selected_location,
+                            "created_at": row.created_at.isoformat() if row.created_at else None} for row in searches],
     })
 
 @app.route("/api/auth/save-place", methods=["POST"])
 @login_required
+@csrf_protected
 def api_save_place():
-    data = request.get_json(force=True, silent=True) or {}
-    email = session["user"]["email"]
-    users = _load_users()
-    place = {"name": data.get("name", ""), "lat": data.get("lat"), "lon": data.get("lon")}
-    users[email].setdefault("saved_places", []).append(place)
-    _save_users(users)
+    data = _json_body()
+    name = data.get("name", "").strip() if isinstance(data.get("name"), str) else ""
+    try:
+        lat, lon = float(data["lat"]), float(data["lon"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"status": "error", "message": "A valid place name and coordinates are required."}), 400
+    if not name or len(name) > 160 or not math.isfinite(lat) or not math.isfinite(lon) or not is_point_in_chamoli(lat, lon)[0]:
+        return jsonify({"status": "error", "message": "Choose a named location inside Chamoli District."}), 400
+    row = SavedPlace(id=uuid.uuid4(), user_id=_session_user_id(), name=name, latitude=lat, longitude=lon)
+    with session_scope(app.config.get("DATABASE_URL"), user_id=_session_user_id()) as dbs:
+        dbs.add(row)
+    return jsonify({"status": "ok", "place": _serialize_place(row)})
+
+
+@app.route("/api/auth/saved-places/<place_id>", methods=["DELETE"])
+@login_required
+@csrf_protected
+def api_delete_saved_place(place_id):
+    try:
+        place_uuid = uuid.UUID(place_id)
+    except (ValueError, TypeError):
+        return jsonify({"status": "error", "message": "Invalid place identifier."}), 400
+    with session_scope(app.config.get("DATABASE_URL"), user_id=_session_user_id()) as dbs:
+        row = dbs.scalar(select(SavedPlace).where(SavedPlace.id == place_uuid, SavedPlace.user_id == _session_user_id()))
+        if not row:
+            return jsonify({"status": "error", "message": "Saved place not found."}), 404
+        dbs.delete(row)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/api/auth/save-route", methods=["POST"])
+@login_required
+@csrf_protected
+def api_save_route():
+    data = _json_body()
+    feature, context = data.get("route"), data.get("context")
+    route_type = data.get("route_type")
+    if route_type not in {"shortest", "alternative"} or not isinstance(feature, dict) or not isinstance(context, dict):
+        return jsonify({"status": "error", "message": "A calculated route is required."}), 400
+    properties = feature.get("properties") if isinstance(feature.get("properties"), dict) else {}
+    issued_at = context.get("issued_at")
+    if not isinstance(issued_at, int) or abs(time.time() - issued_at) > 3600:
+        return jsonify({"status": "error", "message": "This route result has expired. Calculate the route again."}), 400
+    supplied = properties.get("save_token", "")
+    signed_feature = json.loads(json.dumps(feature))
+    signed_feature.setdefault("properties", {}).pop("save_token", None)
+    expected = _route_signature(signed_feature, context, route_type)
+    if not isinstance(supplied, str) or not hmac.compare_digest(supplied, expected):
+        return jsonify({"status": "error", "message": "This route result is invalid or expired. Calculate the route again."}), 400
+    if feature.get("type") != "Feature" or not isinstance(feature.get("geometry"), dict):
+        return jsonify({"status": "error", "message": "Route geometry is missing."}), 400
+    props = signed_feature.get("properties", {})
+    try:
+        src_lat, src_lon = float(context["source_lat"]), float(context["source_lon"])
+        dst_lat, dst_lon = float(context["destination_lat"]), float(context["destination_lon"])
+        distance = float(props["distance_km"])
+        exposure = props.get("risk_score")
+        coverage = props.get("risk_coverage_pct")
+        exposure = None if exposure is None else float(exposure)
+        coverage = None if coverage is None else float(coverage)
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Calculated route metrics are incomplete."}), 400
+    values = [src_lat, src_lon, dst_lat, dst_lon, distance]
+    if not all(math.isfinite(value) for value in values) or distance < 0 or not is_point_in_chamoli(src_lat, src_lon)[0] or not is_point_in_chamoli(dst_lat, dst_lon)[0]:
+        return jsonify({"status": "error", "message": "Route endpoints or distance are invalid."}), 400
+    if (exposure is not None and (not math.isfinite(exposure) or not 0 <= exposure <= 100)) or (coverage is not None and (not math.isfinite(coverage) or not 0 <= coverage <= 100)):
+        return jsonify({"status": "error", "message": "Route exposure metrics are invalid."}), 400
+    row = SavedRoute(
+        id=uuid.uuid4(), user_id=_session_user_id(),
+        start_name=str(context.get("source_label") or "Starting point")[:160],
+        destination_name=str(context.get("destination_label") or "Destination")[:160],
+        source_latitude=src_lat, source_longitude=src_lon,
+        destination_latitude=dst_lat, destination_longitude=dst_lon,
+        distance_km=distance, exposure_index=exposure, exposure_coverage=coverage,
+        route_type=route_type, route_geometry=feature["geometry"],
+    )
+    with session_scope(app.config.get("DATABASE_URL"), user_id=_session_user_id()) as dbs:
+        dbs.add(row)
+    return jsonify({"status": "ok", "route": _serialize_route(row)})
+
+
+@app.route("/api/auth/saved-routes/<route_id>", methods=["DELETE"])
+@login_required
+@csrf_protected
+def api_delete_saved_route(route_id):
+    try:
+        route_uuid = uuid.UUID(route_id)
+    except (ValueError, TypeError):
+        return jsonify({"status": "error", "message": "Invalid route identifier."}), 400
+    with session_scope(app.config.get("DATABASE_URL"), user_id=_session_user_id()) as dbs:
+        row = dbs.scalar(select(SavedRoute).where(SavedRoute.id == route_uuid, SavedRoute.user_id == _session_user_id()))
+        if not row:
+            return jsonify({"status": "error", "message": "Saved route not found."}), 404
+        dbs.delete(row)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/api/auth/search-history", methods=["DELETE"])
+@login_required
+@csrf_protected
+def api_clear_search_history():
+    with session_scope(app.config.get("DATABASE_URL"), user_id=_session_user_id()) as dbs:
+        dbs.query(SearchHistory).filter(SearchHistory.user_id == _session_user_id()).delete(synchronize_session=False)
     return jsonify({"status": "ok"})
 
 @app.route("/api/auth/log-search", methods=["POST"])
+@login_required
+@csrf_protected
 def api_log_search():
-    data = request.get_json(force=True, silent=True) or {}
-    q = data.get("query", "").strip()
-    if not q:
+    data = _json_body()
+    q = data.get("query", "").strip() if isinstance(data.get("query"), str) else ""
+    if _session_user_id() is None:
         return jsonify({"status": "ok"})
-    u = session.get("user")
-    if u:
-        users = _load_users()
-        recents = users[u["email"]].setdefault("recent_searches", [])
-        if q not in recents:
-            recents.insert(0, q)
-        users[u["email"]]["recent_searches"] = recents[:20]
-        _save_users(users)
+    if not q or len(q) > 240:
+        return jsonify({"status": "error", "message": "Search query must be between 1 and 240 characters."}), 400
+    selected = data.get("selected_location")
+    if selected is not None:
+        if not isinstance(selected, dict):
+            return jsonify({"status": "error", "message": "Selected location is invalid."}), 400
+        try:
+            lat, lon = float(selected["lat"]), float(selected["lon"])
+        except (KeyError, TypeError, ValueError):
+            return jsonify({"status": "error", "message": "Selected location coordinates are invalid."}), 400
+        if not math.isfinite(lat) or not math.isfinite(lon) or not is_point_in_chamoli(lat, lon)[0]:
+            return jsonify({"status": "error", "message": "Selected location must be inside Chamoli District."}), 400
+        selected = {"name": str(selected.get("name") or q)[:160], "lat": lat, "lon": lon}
+    row = SearchHistory(id=uuid.uuid4(), user_id=_session_user_id(), query=q, selected_location=selected)
+    with session_scope(app.config.get("DATABASE_URL"), user_id=_session_user_id()) as dbs:
+        dbs.add(row)
     return jsonify({"status": "ok"})
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1652,6 +1929,10 @@ def not_found(e):
 @app.errorhandler(500)
 def server_error(e):
     return jsonify({"error": "Internal server error"}), 500
+
+@app.errorhandler(DatabaseUnavailable)
+def database_unavailable(e):
+    return jsonify({"status": "error", "message": "Account storage is temporarily unavailable. Map, routing and GIS data remain available; please try account actions again shortly."}), 503
 
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_DEBUG", "false").strip().lower() in {"1", "true", "yes"}

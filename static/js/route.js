@@ -26,6 +26,7 @@ const RouteManager = {
   
   // Route data response cache
   cachedRoutes: null,
+  saveContext: null,
   activeRouteType: "shortest"
 };
 
@@ -424,6 +425,8 @@ async function calculateRoutes() {
         source_lon: RouteManager.sourceCoords.lon,
         dest_lat: RouteManager.destCoords.lat,
         dest_lon: RouteManager.destCoords.lon,
+        source_label: document.getElementById("routeSourceInput").value.trim(),
+        destination_label: document.getElementById("routeDestInput").value.trim(),
         lambda: lambdaVal
       })
     });
@@ -445,6 +448,7 @@ async function calculateRoutes() {
     }
 
     RouteManager.cachedRoutes = data.routes;
+    RouteManager.saveContext = data.save_context || null;
     renderRouteAlternatives(data.routes);
 
   } catch (err) {
@@ -615,9 +619,28 @@ function resetRouteFinder() {
     RouteManager.activeRouteLayer = null;
   }
   RouteManager.cachedRoutes = null;
+  RouteManager.saveContext = null;
   document.getElementById("routeResultsContainer").classList.add("hidden");
   document.getElementById("boundaryWarningBanner").classList.add("hidden");
   cancelMapPicking();
+}
+
+function getActiveRouteForSave() {
+  const routeType = RouteManager.activeRouteType || "shortest";
+  const route = RouteManager.cachedRoutes?.[routeType];
+  if (!route || !RouteManager.saveContext || !route.properties?.save_token) return null;
+  return { route_type: routeType, route, context: RouteManager.saveContext };
+}
+
+function showSavedRoute(route) {
+  if (!route?.route_geometry) return;
+  setCoordinate("source", Number(route.source_lat), Number(route.source_lon), route.start_name);
+  setCoordinate("dest", Number(route.destination_lat), Number(route.destination_lon), route.destination_name);
+  RouteManager.cachedRoutes = null;
+  RouteManager.saveContext = null;
+  document.getElementById("routeResultsContainer").classList.add("hidden");
+  renderSelectedRouteOnMap({ type: "Feature", geometry: route.route_geometry, properties: {} });
+  window.SafeYatraMain.openPanelTab("tab-directions");
 }
 
 window.SafeYatraRoute = {
@@ -625,5 +648,7 @@ window.SafeYatraRoute = {
   setCoordinate,
   calculateRoutes,
   resetRouteFinder,
-  swapSourceDest
+  swapSourceDest,
+  getActiveRouteForSave,
+  showSavedRoute
 };
