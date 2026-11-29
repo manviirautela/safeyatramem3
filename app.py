@@ -563,8 +563,8 @@ def api_analytics():
     except (OSError, ValueError): rf_metrics = None
     return jsonify({"yearly_accidents": yearly, "accident_summary": accident_summary[0] if accident_summary else None, "road_exposure_classes": counts,
         "exposure_segments": len(exposure.get("features", [])), "rf_metrics": rf_metrics,
-        "rf_preview": "/static/data/rf_susceptibility.png",
-        "ahp_preview": "/static/data/ahp_susceptibility.png" if (DATA_DIR / "ahp_susceptibility.png").exists() else None})
+        "rf_preview": "/static/data/rf_susceptibility_classes.png" if (DATA_DIR / "rf_susceptibility_classes.png").exists() else None,
+        "ahp_preview": "/static/data/ahp_susceptibility_classes.png" if (DATA_DIR / "ahp_susceptibility_classes.png").exists() else None})
 
 @app.route("/api/landslide")
 def api_landslide():
@@ -652,8 +652,9 @@ def api_statistics():
             "accident_risk.geojson": acc_count is not None,
             "combined_risk.geojson": comb_count is not None,
             "road_landslide_exposure.geojson": exposure_count > 0,
-            "ahp_susceptibility.png": (DATA_DIR / "ahp_susceptibility.png").exists(),
-            "rf_susceptibility.png": (DATA_DIR / "rf_susceptibility.png").exists()
+            "ahp_susceptibility_classes.png": (DATA_DIR / "ahp_susceptibility_classes.png").exists(),
+            "rf_susceptibility_classes.png": (DATA_DIR / "rf_susceptibility_classes.png").exists(),
+            "rf_susceptibility_probability.png": (DATA_DIR / "rf_susceptibility_probability.png").exists()
         }
     })
 
@@ -1031,11 +1032,13 @@ def api_find_route():
 
         # Calculate path risk score strictly from surveyed road segments
         calc_risk_score = None
+        calc_risk_coverage_pct = None
         if has_real_risk_data:
             surveyed_dist = sum(ROAD_GRAPH[path_nodes[i]][path_nodes[i+1]]["distance"] 
                                 for i in range(len(path_nodes)-1) 
                                 if ROAD_GRAPH[path_nodes[i]][path_nodes[i+1]].get("risk_score", 0) > 0)
             if surveyed_dist > 0:
+                calc_risk_coverage_pct = round(surveyed_dist / max(total_dist_m, 1) * 100, 1)
                 weighted_sum = sum(ROAD_GRAPH[path_nodes[i]][path_nodes[i+1]]["risk_score"] * ROAD_GRAPH[path_nodes[i]][path_nodes[i+1]]["distance"]
                                    for i in range(len(path_nodes)-1)
                                    if ROAD_GRAPH[path_nodes[i]][path_nodes[i+1]].get("risk_score", 0) > 0)
@@ -1057,6 +1060,7 @@ def api_find_route():
                 "snap_dst_m": round(dst_snap_m),
                 "road_connectivity": "Verified Road Network (OSM)",
                 "risk_score": calc_risk_score,
+                "risk_coverage_pct": calc_risk_coverage_pct,
                 "risk_status": f"Survey Risk Index: {calc_risk_score}" if calc_risk_score is not None else "Survey Pending",
                 "selection_explanation": f"Optimal shortest path computed via Dijkstra algorithm along verified OpenStreetMap road geometry ({corridor_str}). Snapped within {round(src_snap_m)}m (A) and {round(dst_snap_m)}m (B).",
                 "disclaimer": "Calculated along verified OpenStreetMap road geometry in Chamoli District."
@@ -1130,15 +1134,23 @@ def api_find_route():
             alt_corridor = " / ".join(alt_major[:3]) if alt_major else "Alternative Link Network"
 
             alt_risk_score = None
+            alt_risk_coverage_pct = None
             if has_real_risk_data:
                 alt_surveyed = sum(ROAD_GRAPH[alt_nodes[i]][alt_nodes[i+1]]["distance"]
                                    for i in range(len(alt_nodes)-1)
                                    if ROAD_GRAPH[alt_nodes[i]][alt_nodes[i+1]].get("risk_score", 0) > 0)
                 if alt_surveyed > 0:
+                    alt_risk_coverage_pct = round(alt_surveyed / max(alt_dist_m, 1) * 100, 1)
                     alt_w = sum(ROAD_GRAPH[alt_nodes[i]][alt_nodes[i+1]]["risk_score"] * ROAD_GRAPH[alt_nodes[i]][alt_nodes[i+1]]["distance"]
                                 for i in range(len(alt_nodes)-1)
                                 if ROAD_GRAPH[alt_nodes[i]][alt_nodes[i+1]].get("risk_score", 0) > 0)
                     alt_risk_score = round(alt_w / alt_surveyed, 1)
+
+            # Only call a path a risk-avoidance route when its measured
+            # susceptibility index is actually lower than the shortest path.
+            alt_is_risk_avoidance = bool(alt_is_risk_avoidance and
+                calc_risk_score is not None and alt_risk_score is not None and
+                alt_risk_score < calc_risk_score)
 
             alt_type_desc = "Risk-avoiding safer corridor" if alt_is_risk_avoidance else "Alternative secondary alignment"
             routes["alternative"] = {
@@ -1157,8 +1169,11 @@ def api_find_route():
                     "snap_dst_m": round(dst_snap_m),
                     "road_connectivity": "Verified Road Network (OSM)",
                     "risk_score": alt_risk_score,
+                    "risk_coverage_pct": alt_risk_coverage_pct,
                     "risk_status": f"Survey Risk Index: {alt_risk_score}" if alt_risk_score is not None else "Survey Pending",
-                    "selection_explanation": f"{alt_type_desc} ({alt_km} km). Provides a distinct navigable path avoiding primary road hazards.",
+                    "selection_explanation": (f"{alt_type_desc} ({alt_km} km). Its measured susceptibility index is lower than the shortest route." if alt_is_risk_avoidance else
+                        f"Alternative alignment ({alt_km} km). Its measured susceptibility index is not lower than the shortest route." if calc_risk_score is not None and alt_risk_score is not None else
+                        f"Alternative alignment ({alt_km} km). Susceptibility coverage is incomplete, so a lower-exposure claim cannot be made."),
                     "disclaimer": "Alternative route follows verified OpenStreetMap secondary/connecting alignments."
                 }
             }
@@ -1172,10 +1187,26 @@ def api_find_route():
             "message": "No connected road path exists between these two locations in the Chamoli road network."
         }), 404
 
+    route_warnings = []
+    for route_key, route_label in (("shortest", "Shortest route"), ("alternative", "Alternative route")):
+        feature = routes.get(route_key)
+        if not feature:
+            continue
+        props = feature.get("properties", {})
+        score = props.get("risk_score")
+        coverage = props.get("risk_coverage_pct")
+        if score is None:
+            route_warnings.append(f"{route_label}: no matched landslide susceptibility values are available.")
+        elif score >= 60:
+            route_warnings.append(f"{route_label}: elevated mapped landslide exposure index ({score}/100). This is not a probability forecast.")
+        if coverage is not None and coverage < 100:
+            route_warnings.append(f"{route_label}: susceptibility values are attached to {coverage}% of mapped road distance; the rest has no matched value.")
+
     return jsonify({
         "status": "ok",
         "routes": routes,
         "boundary_warnings": boundary_warnings,
+        "route_warnings": route_warnings,
         "source": {"lat": src_lat, "lon": src_lon, "snap_distance_m": round(src_snap_m)},
         "destination": {"lat": dst_lat, "lon": dst_lon, "snap_distance_m": round(dst_snap_m)}
     })

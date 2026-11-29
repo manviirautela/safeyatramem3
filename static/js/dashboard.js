@@ -39,8 +39,9 @@ async function loadAnalyticsAndHealth() {
         "accident_risk.geojson": "Accident Blackspots Layer",
         "combined_risk.geojson": "Composite Risk Model Layer"
         ,"road_landslide_exposure.geojson": "Member 2 road to susceptibility overlay (5,948 pieces)",
-        "ahp_susceptibility.png": "Member 1 AHP map preview (not georeferenced for web overlay)",
-        "rf_susceptibility.png": "Member 2 RF map preview (not georeferenced for web overlay)"
+        "ahp_susceptibility_classes.png": "Member 1 georeferenced AHP susceptibility classes",
+        "rf_susceptibility_classes.png": "Member 2 georeferenced Random Forest susceptibility classes",
+        "rf_susceptibility_probability.png": "Member 2 georeferenced RF susceptibility probability"
       };
 
       for (const [filename, isPresent] of Object.entries(data.data_files)) {
@@ -71,7 +72,7 @@ async function loadAnalyticsAndHealth() {
       accidentEl.innerHTML = `<h5>Annual accident records (${analytics.yearly_accidents[0].year}–${analytics.yearly_accidents.at(-1).year})</h5><div style="height:110px;display:flex;align-items:end;gap:2px;overflow:hidden">${analytics.yearly_accidents.map(r=>`<div title="${r.year}: ${r.accidents}" style="flex:1;min-width:4px;height:${Math.max(2,Number(r.accidents)/max*100)}%;background:#d93025"></div>`).join("")}</div><small>Source: Member 2 compiled annual accident analysis</small>`;
     }
     const previews = document.getElementById("susceptibilityImages");
-    if (previews) previews.innerHTML = [[analytics.ahp_preview,"Member 1 · AHP weighted overlay"],[analytics.rf_preview,"Member 2 · Random Forest susceptibility"]].filter(x=>x[0]).map(([src,label])=>`<figure style="margin:12px 0"><figcaption>${label}</figcaption><a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${label}" style="width:100%;height:auto;border:1px solid #dadce0;border-radius:6px"></a></figure>`).join("") || "Map image unavailable";
+    if (previews) previews.innerHTML = [[analytics.ahp_preview,"Member 1 · AHP susceptibility classes"],[analytics.rf_preview,"Member 2 · Random Forest susceptibility classes"]].filter(x=>x[0]).map(([src,label])=>`<figure style="margin:12px 0"><figcaption>${label}</figcaption><a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${label}" style="width:100%;height:auto;border:1px solid #dadce0;border-radius:6px"></a></figure>`).join("") || "Map image unavailable";
     const cv = analytics.rf_metrics;
     if (cv && previews) previews.insertAdjacentHTML("beforeend", `<p class="stats-subtext">RF spatial validation: ROC AUC ${Number(cv.roc_auc).toFixed(3)}, balanced accuracy ${Number(cv.balanced_accuracy).toFixed(3)} (${cv.validation}). ${cv.important_limitation}</p>`);
 

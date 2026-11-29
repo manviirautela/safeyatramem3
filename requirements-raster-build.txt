@@ -1,0 +1,4 @@
+# Optional dependencies for rebuilding static/data raster overlays.
+rasterio>=1.4
+pillow>=10.0
+numpy>=1.26

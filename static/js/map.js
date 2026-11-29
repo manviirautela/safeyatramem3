@@ -22,6 +22,9 @@ const mapLayers = {
   boundary: null,
   roads: null,
   exposure: null,
+  ahp: null,
+  rf: null,
+  rfProbability: null,
   combined: null,
   landslides: null,
   accidents: null,
@@ -76,6 +79,9 @@ function initSafeYatraMap() {
   mapLayers.boundary = L.layerGroup().addTo(gMap);
   mapLayers.roads = L.layerGroup().addTo(gMap);
   mapLayers.exposure = L.layerGroup();
+  mapLayers.ahp = L.layerGroup();
+  mapLayers.rf = L.layerGroup();
+  mapLayers.rfProbability = L.layerGroup();
   mapLayers.combined = L.layerGroup();
   mapLayers.landslides = L.layerGroup();
   mapLayers.accidents = L.layerGroup();
@@ -84,6 +90,7 @@ function initSafeYatraMap() {
   loadBoundaryLayer();
   loadRoadsLayer();
   loadRoadExposureLayer();
+  loadSusceptibilityLayers();
   loadCombinedRiskLayer();
   loadLandslidesLayer();
   loadAccidentsLayer();
@@ -93,6 +100,9 @@ function initSafeYatraMap() {
     '<i class="fa-solid fa-draw-polygon" style="color:#673ab7;width:18px;"></i> Chamoli Boundary': mapLayers.boundary,
     '<i class="fa-solid fa-road" style="color:#1a73e8;width:18px;"></i> Roads Network (OSM)': mapLayers.roads,
     '<i class="fa-solid fa-mountain" style="color:#e37400;width:18px;"></i> Member 2 Road Exposure': mapLayers.exposure,
+    '<i class="fa-solid fa-layer-group" style="color:#673ab7;width:18px;"></i> Member 1 AHP susceptibility': mapLayers.ahp,
+    '<i class="fa-solid fa-tree" style="color:#00897b;width:18px;"></i> Member 2 RF susceptibility classes': mapLayers.rf,
+    '<i class="fa-solid fa-chart-area" style="color:#d93025;width:18px;"></i> Member 2 RF susceptibility probability': mapLayers.rfProbability,
     '<i class="fa-solid fa-chart-line" style="color:#6c3483;width:18px;"></i> Combined Road Risk': mapLayers.combined,
     '<i class="fa-solid fa-mountain" style="color:#ea8600;width:18px;"></i> Landslide Zones': mapLayers.landslides,
     '<i class="fa-solid fa-triangle-exclamation" style="color:#b31412;width:18px;"></i> Accident Blackspots': mapLayers.accidents
@@ -126,6 +136,18 @@ function initSafeYatraMap() {
   bindLayerToggle("chkLayerBoundary", mapLayers.boundary);
   bindLayerToggle("chkLayerRoads", mapLayers.roads);
   bindLayerToggle("chkLayerExposure", mapLayers.exposure);
+  bindLayerToggle("chkLayerAHP", mapLayers.ahp);
+  bindLayerToggle("chkLayerRF", mapLayers.rf);
+  bindLayerToggle("chkLayerRFProbability", mapLayers.rfProbability);
+  ["AHP", "RF", "RFProbability"].forEach((key) => {
+    const control = document.getElementById(`opacity${key}`);
+    if (control) control.addEventListener("input", () => {
+      const layer = key === "AHP" ? mapLayers.ahp : key === "RF" ? mapLayers.rf : mapLayers.rfProbability;
+      layer.eachLayer((item) => item.setOpacity(Number(control.value) / 100));
+      const label = document.getElementById(`opacity${key}Value`);
+      if (label) label.textContent = `${control.value}%`;
+    });
+  });
   bindLayerToggle("chkLayerCombined", mapLayers.combined, "Combined risk");
   bindLayerToggle("chkLayerLandslides", mapLayers.landslides, "Landslide");
   bindLayerToggle("chkLayerAccidents", mapLayers.accidents, "Accident");
@@ -136,6 +158,9 @@ function syncCheckboxWithLayer(layer, isChecked) {
   if (layer === mapLayers.boundary) chkId = "chkLayerBoundary";
   else if (layer === mapLayers.roads) chkId = "chkLayerRoads";
   else if (layer === mapLayers.exposure) chkId = "chkLayerExposure";
+  else if (layer === mapLayers.ahp) chkId = "chkLayerAHP";
+  else if (layer === mapLayers.rf) chkId = "chkLayerRF";
+  else if (layer === mapLayers.rfProbability) chkId = "chkLayerRFProbability";
   else if (layer === mapLayers.combined) chkId = "chkLayerCombined";
   else if (layer === mapLayers.landslides) chkId = "chkLayerLandslides";
   else if (layer === mapLayers.accidents) chkId = "chkLayerAccidents";
@@ -293,6 +318,24 @@ async function loadRoadExposureLayer() {
       }
     }).addTo(mapLayers.exposure);
   } catch (err) { console.warn("Road exposure layer error:", err); }
+}
+
+async function loadSusceptibilityLayers() {
+  try {
+    const response = await fetch("/static/data/susceptibility_rasters.json");
+    if (!response.ok) throw new Error("Raster metadata is unavailable");
+    const manifest = await response.json();
+    const add = (group, filename, opacity) => {
+      const meta = manifest[filename];
+      if (!meta) return;
+      const b = meta.leaflet_bounds;
+      const image = L.imageOverlay(`/static/data/${filename}`, [[b.south, b.west], [b.north, b.east]], { opacity, interactive: true, alt: filename, className: "susceptibility-raster-overlay" });
+      group.addLayer(image);
+    };
+    add(mapLayers.ahp, "ahp_susceptibility_classes.png", 0.8);
+    add(mapLayers.rf, "rf_susceptibility_classes.png", 0.8);
+    add(mapLayers.rfProbability, "rf_susceptibility_probability.png", 0.75);
+  } catch (err) { console.error("Susceptibility raster layer load error:", err); }
 }
 
 // ── 3. Combined Multi-Criteria Road Risk Layer ─────────────────────────────

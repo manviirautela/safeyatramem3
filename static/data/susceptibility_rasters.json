@@ -1,0 +1,139 @@
+{
+  "ahp_susceptibility_classes.png": {
+    "source": "member1_gis/13_final_outout/Safeyatra_susceptibility_ahp-final_map.tif",
+    "source_sha256": "3ed9ef86504821b264ac0db3df6e2a965378c40e21e1148977a41412cc555c6d",
+    "source_crs": "EPSG:32644",
+    "source_bounds": [
+      309317.9793,
+      3312479.1762,
+      410399.2416,
+      3439601.98
+    ],
+    "source_resolution_m": [
+      28.643032672145083,
+      28.644164894096413
+    ],
+    "source_width": 3529,
+    "source_height": 4438,
+    "source_nodata": 0.0,
+    "source_dtype": "uint8",
+    "web_crs": "EPSG:3857",
+    "web_transform": [
+      33.32323000349369,
+      0.0,
+      8794378.91283129,
+      0.0,
+      -33.32323000349369,
+      3644028.17836457
+    ],
+    "web_width": 3576,
+    "web_height": 4492,
+    "leaflet_bounds": {
+      "south": 29.928326678182188,
+      "west": 79.00124991734768,
+      "north": 31.086809729169413,
+      "east": 80.07171717913013
+    },
+    "kind": "classes",
+    "valid_value_counts_or_range": {
+      "1": 24242,
+      "2": 765900,
+      "3": 4980184,
+      "4": 2257484,
+      "5": 14464
+    },
+    "transparent_mask": "Chamoli boundary polygon + source NoData"
+  },
+  "rf_susceptibility_classes.png": {
+    "source": "member2_accidents/output/landslide_random_forest/chamoli_landslide_susceptibility_5_classes.tif",
+    "source_sha256": "ae344f007221973586a1882d993821663ca94220829e4b587e560cea0dbee890",
+    "source_crs": "EPSG:32644",
+    "source_bounds": [
+      309317.9792520136,
+      3312479.176243459,
+      410399.2415983212,
+      3439601.9799706293
+    ],
+    "source_resolution_m": [
+      28.643032685267094,
+      28.644164877685995
+    ],
+    "source_width": 3529,
+    "source_height": 4438,
+    "source_nodata": 0.0,
+    "source_dtype": "uint8",
+    "web_crs": "EPSG:3857",
+    "web_transform": [
+      33.32322999764491,
+      0.0,
+      8794378.912775941,
+      0.0,
+      -33.32322999764491,
+      3644028.1783301095
+    ],
+    "web_width": 3576,
+    "web_height": 4492,
+    "leaflet_bounds": {
+      "south": 29.92832667811845,
+      "west": 79.00124991685047,
+      "north": 31.08680972890431,
+      "east": 80.07171717844504
+    },
+    "kind": "classes",
+    "valid_value_counts_or_range": {
+      "1": 1644382,
+      "2": 1640125,
+      "3": 1626892,
+      "4": 1575080,
+      "5": 1566443
+    },
+    "transparent_mask": "Chamoli boundary polygon + source NoData"
+  },
+  "rf_susceptibility_probability.png": {
+    "source": "member2_accidents/output/landslide_random_forest/chamoli_landslide_susceptibility_probability.tif",
+    "source_sha256": "712f5216064786087c914942a5837db7830aa0eac5f9026fa0f086327e6d6b2f",
+    "source_crs": "EPSG:32644",
+    "source_bounds": [
+      309317.9792520136,
+      3312479.176243459,
+      410399.2415983212,
+      3439601.9799706293
+    ],
+    "source_resolution_m": [
+      28.643032685267094,
+      28.644164877685995
+    ],
+    "source_width": 3529,
+    "source_height": 4438,
+    "source_nodata": -9999.0,
+    "source_dtype": "float32",
+    "web_crs": "EPSG:3857",
+    "web_transform": [
+      33.32322999764491,
+      0.0,
+      8794378.912775941,
+      0.0,
+      -33.32322999764491,
+      3644028.1783301095
+    ],
+    "web_width": 3576,
+    "web_height": 4492,
+    "leaflet_bounds": {
+      "south": 29.92832667811845,
+      "west": 79.00124991685047,
+      "north": 31.08680972890431,
+      "east": 80.07171717844504
+    },
+    "kind": "probability",
+    "valid_value_counts_or_range": {
+      "min": 0.0,
+      "max": 0.9905493259429932
+    },
+    "transparent_mask": "Chamoli boundary polygon + source NoData"
+  },
+  "member1_class_raster_validation": {
+    "source": "member1_gis/00_Project/SafeYatra_Susceptibility_Classes.tif",
+    "source_sha256": "a163f18649a2a4a117cc5374aa2abd8feef81036419ee7925a74af73f41d9167",
+    "pixel_identical_to_final_ahp_map": true
+  }
+}

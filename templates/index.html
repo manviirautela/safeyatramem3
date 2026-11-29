@@ -280,6 +280,24 @@
           <div class="layer-meta"><span class="layer-name"><i class="fa-solid fa-mountain" style="color:#e37400;"></i> Member 2 Landslide Exposure</span><span class="layer-desc">5,948 measured road pieces · exposure class from raster overlay</span></div>
         </label>
 
+        <section class="layer-item raster-layer-item">
+          <label><input type="checkbox" id="chkLayerAHP" /><span class="layer-checkbox-custom"></span><span class="layer-name">Member 1 · AHP susceptibility classes</span></label>
+          <div class="raster-opacity"><span>Opacity <b id="opacityAHPValue">80%</b></span><input id="opacityAHP" type="range" min="10" max="100" value="80" aria-label="AHP layer opacity"></div>
+          <div class="raster-legend"><b>Legend · AHP classes</b><span><i style="background:#1b873f"></i>1 Very Low</span><span><i style="background:#57bb8a"></i>2 Low</span><span><i style="background:#f9ab00"></i>3 Moderate</span><span><i style="background:#e37400"></i>4 High</span><span><i style="background:#b31412"></i>5 Very High</span></div>
+        </section>
+
+        <section class="layer-item raster-layer-item">
+          <label><input type="checkbox" id="chkLayerRF" /><span class="layer-checkbox-custom"></span><span class="layer-name">Member 2 · Random Forest classes</span></label>
+          <div class="raster-opacity"><span>Opacity <b id="opacityRFValue">80%</b></span><input id="opacityRF" type="range" min="10" max="100" value="80" aria-label="Random Forest class layer opacity"></div>
+          <div class="raster-legend"><b>Legend · RF classes</b><span><i style="background:#1b873f"></i>1 Very Low</span><span><i style="background:#57bb8a"></i>2 Low</span><span><i style="background:#f9ab00"></i>3 Moderate</span><span><i style="background:#e37400"></i>4 High</span><span><i style="background:#b31412"></i>5 Very High</span></div>
+        </section>
+
+        <section class="layer-item raster-layer-item">
+          <label><input type="checkbox" id="chkLayerRFProbability" /><span class="layer-checkbox-custom"></span><span class="layer-name">Member 2 · Random Forest probability</span></label>
+          <div class="raster-opacity"><span>Opacity <b id="opacityRFProbabilityValue">75%</b></span><input id="opacityRFProbability" type="range" min="10" max="100" value="75" aria-label="Random Forest probability layer opacity"></div>
+          <div class="raster-legend"><b>Legend · RF probability</b><span class="probability-gradient"></span><span class="legend-range"><span>0</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.0</span></span></div>
+        </section>
+
         <label class="layer-item">
           <input type="checkbox" id="chkLayerLandslides" />
           <span class="layer-checkbox-custom"></span>
@@ -334,7 +352,7 @@
           </div>
         </div>
         <p style="font-size:11px;color:#5f6368;margin-top:8px;">
-          <i class="fa-solid fa-circle-info"></i> Hazard color coding activates automatically once verified Chamoli survey datasets are integrated.
+          <i class="fa-solid fa-circle-info"></i> Raster class layers above show the supplied AHP and RF susceptibility classes. Road lines use Member 2's measured landslide exposure; the routing index is not a probability forecast.
         </p>
       </div>
     </div>
@@ -380,7 +398,7 @@
       </section>
       <section id="susceptibilityPreviews" class="dataset-file-health-card" style="margin-top:14px;">
         <h4 class="dataset-card-title">Susceptibility map previews</h4>
-        <p class="stats-subtext">Source map images from Member 1 AHP and Member 2 Random Forest. They are previews, not georeferenced web overlays.</p>
+        <p class="stats-subtext">Georeferenced class rasters from the original GeoTIFFs. Toggle the interactive overlays and adjust opacity in the Layers tab.</p>
         <div id="susceptibilityImages"></div>
       </section>
 

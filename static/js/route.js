@@ -438,8 +438,9 @@ async function calculateRoutes() {
     }
 
     // Display boundary warnings if any
-    if (data.boundary_warnings && data.boundary_warnings.length > 0) {
-      warnText.textContent = data.boundary_warnings.join(" · ");
+    const warnings = [...(data.boundary_warnings || []), ...(data.route_warnings || [])];
+    if (warnings.length > 0) {
+      warnText.textContent = warnings.join(" · ");
       warnBanner.classList.remove("hidden");
     }
 
@@ -508,13 +509,14 @@ function renderRouteAlternatives(routes) {
       const color = window.SafeYatraMap?.getRiskColor ? window.SafeYatraMap.getRiskColor(p.risk_score) : "#e37400";
       const cat = window.SafeYatraMap?.getRiskCategory ? window.SafeYatraMap.getRiskCategory(p.risk_score) : "";
       riskPill.style.background = color;
-      riskPill.textContent = `Risk: ${Math.round(p.risk_score)} (${cat})`;
+      riskPill.textContent = `Exposure: ${Math.round(p.risk_score)} (${cat})`;
     } else {
       riskPill.style.background = "#5f6368";
       riskPill.textContent = p.risk_status || "Survey Pending";
     }
 
-    document.getElementById("resShortestDesc").textContent = p.selection_explanation || "Calculated shortest path along verified Chamoli road network.";
+    const shortCoverage = p.risk_coverage_pct != null ? ` Mapped exposure coverage: ${p.risk_coverage_pct}%.` : " No matched exposure coverage.";
+    document.getElementById("resShortestDesc").textContent = (p.selection_explanation || "Calculated shortest path along verified Chamoli road network.") + shortCoverage;
   }
 
   // 2. Populate Alternative Route Card (if genuine alternative corridor exists)
@@ -539,13 +541,14 @@ function renderRouteAlternatives(routes) {
       const altColor = window.SafeYatraMap?.getRiskColor ? window.SafeYatraMap.getRiskColor(altP.risk_score) : "#e37400";
       const altCat = window.SafeYatraMap?.getRiskCategory ? window.SafeYatraMap.getRiskCategory(altP.risk_score) : "";
       altRiskPill.style.background = altColor;
-      altRiskPill.textContent = `Risk: ${Math.round(altP.risk_score)} (${altCat})`;
+      altRiskPill.textContent = `Exposure: ${Math.round(altP.risk_score)} (${altCat})`;
     } else {
       altRiskPill.style.background = "#5f6368";
       altRiskPill.textContent = altP.risk_status || "Survey Pending";
     }
 
-    document.getElementById("resSafestDesc").textContent = altP.selection_explanation || "Alternative secondary road alignment.";
+    const altCoverage = altP.risk_coverage_pct != null ? ` Mapped exposure coverage: ${altP.risk_coverage_pct}%.` : " No matched exposure coverage.";
+    document.getElementById("resSafestDesc").textContent = (altP.selection_explanation || "Alternative secondary road alignment.") + altCoverage;
 
   } else {
     // Single mountain corridor: Hide second route card, avoid duplicate overlapping line!
