@@ -2,7 +2,7 @@
 
 ## Status
 
-The application schema has now been migrated on the existing SafeYatra Supabase project. The admin URL and app-role password were read from masked Render secret fields into a local process without printing or saving the values. The Render service is still deployed from the old `main` revision until PR #2 is merged; therefore public account endpoints and post-deploy persistence remain to be checked after deployment.
+The schema is migrated on the existing SafeYatra Supabase project. PR #2 merged to `main` as `c028f129dcdcf3b2e9d482d9d33320caa35169c5`, and Render Free successfully deployed that commit to the existing public URL. Public signup, login, place/history/route saves, and account restoration after a second redeployment all passed. On 2026-11-29, the Render environment editor accepted removal of the legacy `APP_DB_PASSWORD` and `MIGRATION_DATABASE_URL` values and initiated a new deployment. That cleanup deployment and post-cleanup login remain pending final dashboard/public verification.
 
 ## Executed checks
 
@@ -14,27 +14,26 @@ The application schema has now been migrated on the existing SafeYatra Supabase 
 | Live Supabase connection | **Passed** through the configured session-pooler endpoint over required TLS. The migration connection reached the existing project and completed revisions `20261129_0001` and `20261129_0002`. |
 | Live schema and authorization | **Passed**: all four tables present; three user-owned foreign keys, six coordinate/route checks, four RLS-enabled tables and six RLS policies. `safeyatra_app` is non-superuser, cannot create databases/roles, cannot replicate or bypass RLS, and has a five-connection limit. |
 | Runtime role connection | **Passed**: `DATABASE_URL` connects as `safeyatra_app` over TLS through the session pooler. The role is not granted access to Alembic's version table, so migrations correctly require the separate admin URL. |
-| Live PostgreSQL account data round-trip | **Passed** through Flask's test client against Supabase: registration, profile, saved Chamoli place, search history, real road-network route calculation/save, and a fresh-session login reloaded all three saved data categories. A temporary QA account is retained for public post-deploy persistence checks, then will be removed. |
+| Live PostgreSQL account data round-trip | **Passed** through Flask's test client and public HTTPS site: registration, profile, saved Chamoli place, search history, real road-network route calculation/save, and new-session login reloaded all three saved data categories. A synthetic QA account with a non-deliverable `.invalid` email domain remains in the live database because this version has no account deletion endpoint. |
 | User registration and case-insensitive duplicate check | Passed; password hash persisted as scrypt and no plaintext stored. |
 | Login/logout, wrong password, CSRF, input checks and session regeneration | Passed. |
 | Place/history insert, deletion and account isolation | Passed. |
 | Actual route save | Passed using a real route result from the Chamoli road graph; tampered exposure score rejected by route HMAC. |
-| Persistence across a new test client/login | Passed with the same SQLite database file. This is not a Render process restart or redeployment test. |
+| Persistence across login and redeployment | **Passed**: the same public QA account restored one saved place, one route and one search after login, then restored the same counts after a second successful deployment of `c028f12`. A further post-cleanup redeployment check is pending. |
 | Concurrent registration | 4 parallel test-client writes passed. This is a local SQLite test, not a PostgreSQL load test. |
 | Database outage | Auth endpoint returned controlled HTTP 503 while `/healthz` remained 200. |
 | Python compilation, JavaScript syntax and `git diff --check` | Passed. |
 | Playwright desktop/tablet/mobile QA | Passed at 1440×1000, 768×1024 and 390×844; no horizontal overflow and no browser JavaScript errors. All three susceptibility layers, individual legends/opacity controls, road exposure, methodology, analytics, route comparison and official Kasba Ghat popup/warning were exercised. |
 | Screenshots | Ten actual browser screenshots saved under `screenshots/final/`; machine-readable results are in `screenshots/final/browser-qa.json`. |
 
-## Not yet executed
+## Remaining verification
 
-- Render deployment of the merged PostgreSQL-aware application, public account flows, and persistence across an actual Render restart/redeploy.
-- Public browser QA for signed-in account features and production concurrent-load checks.
-- Removal of the temporary `MIGRATION_DATABASE_URL` and `APP_DB_PASSWORD` values from the Render service after successful application deployment.
+- The Render environment cleanup was accepted and initiated a new deployment; verify that deployment reaches Live and then repeat public account login/persistence.
+- Production concurrent-load testing is not available on this free demo service.
 
-The existing Free Supabase project is already migrated and the runtime database role has been verified. The latest project GIS/ML verification also passed all **67 checks**, including source raster value/alignment and transparency, 5,948 exposure segments, 15 actual routes, 3 external distance comparisons, unknown-exposure handling, and Member 2 analytics values. Remaining account checks require deployment of the feature branch to the existing Render service. No paid plan is used.
+The existing Free Supabase project is migrated and the runtime role was verified over TLS. The latest GIS/ML verification passed **67 checks**, including raster values/alignment/transparency, 5,948 exposure segments, route topology and unknown-exposure handling, and supplied analytics. Public Playwright checks passed on desktop, tablet and mobile, including all interactive raster layers, route comparison, accident blackspot and analytics. No paid plan is used.
 
 
 ## Credential handling
 
-No database credentials, secret keys or account passwords appear in this report, source control or command output. The privileged database connection and role-provisioning password are temporary migration inputs; remove them from the long-running Render runtime after the public deployment has passed its smoke and persistence checks. Keep only the restricted `DATABASE_URL` for serving account requests.
+No database URLs, passwords, signing keys, or account passwords are recorded here or in source control. The user chose not to rotate exposed database passwords. The runtime should retain only restricted `DATABASE_URL`; the legacy migration/admin variables were marked for deletion in Render and a cleanup deployment began. Confirm their absence in the saved variable list after that deployment. No privileged migration URL is required by normal application requests.
