@@ -3,7 +3,7 @@ services:
     name: safeyatra-chamoli
     runtime: python
     plan: free
-    branch: codex/member3-safeyatra-complete
+    branch: main
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app
     healthCheckPath: /healthz
