@@ -2,7 +2,7 @@
 
 ## Status
 
-The schema is migrated on the existing SafeYatra Supabase project. PR #2 merged to `main` as `c028f129dcdcf3b2e9d482d9d33320caa35169c5`, and Render Free successfully deployed that commit to the existing public URL. Public signup, login, place/history/route saves, and account restoration after a second redeployment all passed. On 2026-11-29, the Render environment editor accepted removal of the legacy `APP_DB_PASSWORD` and `MIGRATION_DATABASE_URL` values and initiated a new deployment. That cleanup deployment and post-cleanup login remain pending final dashboard/public verification.
+The schema is migrated on the existing SafeYatra Supabase project. PR #2 merged to `main` as `c028f129dcdcf3b2e9d482d9d33320caa35169c5`, and Render Free deployed it at the unchanged public URL. The Render environment update accepted removal of the legacy migration/admin settings and triggered a third deployment; Render's logs reported successful build, live service, and repeated `/healthz` HTTP 200 responses. After that deployment, public login restored the pre-existing persisted account; logout/login, a new saved place, route calculation/save, and search-history save all returned HTTP 200. The added test rows were removed; the synthetic QA user row remains because the app has no account deletion endpoint and the database's least-privilege/RLS policies do not permit an ordinary runtime transaction to delete a user.
 
 ## Executed checks
 
@@ -19,21 +19,22 @@ The schema is migrated on the existing SafeYatra Supabase project. PR #2 merged 
 | Login/logout, wrong password, CSRF, input checks and session regeneration | Passed. |
 | Place/history insert, deletion and account isolation | Passed. |
 | Actual route save | Passed using a real route result from the Chamoli road graph; tampered exposure score rejected by route HMAC. |
-| Persistence across login and redeployment | **Passed**: the same public QA account restored one saved place, one route and one search after login, then restored the same counts after a second successful deployment of `c028f12`. A further post-cleanup redeployment check is pending. |
+| Persistence across login and redeployment | **Passed**: the public QA account restored its saved place, route, and search after login following the cleanup deployment. Test writes were subsequently removed from the account. |
 | Concurrent registration | 4 parallel test-client writes passed. This is a local SQLite test, not a PostgreSQL load test. |
 | Database outage | Auth endpoint returned controlled HTTP 503 while `/healthz` remained 200. |
 | Python compilation, JavaScript syntax and `git diff --check` | Passed. |
 | Playwright desktop/tablet/mobile QA | Passed at 1440×1000, 768×1024 and 390×844; no horizontal overflow and no browser JavaScript errors. All three susceptibility layers, individual legends/opacity controls, road exposure, methodology, analytics, route comparison and official Kasba Ghat popup/warning were exercised. |
 | Screenshots | Ten actual browser screenshots saved under `screenshots/final/`; machine-readable results are in `screenshots/final/browser-qa.json`. |
 
-## Remaining verification
+## Remaining verification and cleanup limits
 
-- The Render environment cleanup was accepted and initiated a new deployment; verify that deployment reaches Live and then repeat public account login/persistence.
+- Render's saved-environment update and subsequent successful deployment were observed, but the saved variable-name list was not re-opened after the browser safety guard blocked final dashboard navigation. Secret values were not read or exposed. Successful account requests show that the restricted runtime connection still works.
 - Production concurrent-load testing is not available on this free demo service.
+- The synthetic QA user row is the only remaining test account. Its places, routes, and searches were deleted. Full user deletion requires an administrative database operation; the application has no supported self-delete endpoint, and no privileged database credential was retained for ad hoc deletion.
 
 The existing Free Supabase project is migrated and the runtime role was verified over TLS. The latest GIS/ML verification passed **67 checks**, including raster values/alignment/transparency, 5,948 exposure segments, route topology and unknown-exposure handling, and supplied analytics. Public Playwright checks passed on desktop, tablet and mobile, including all interactive raster layers, route comparison, accident blackspot and analytics. No paid plan is used.
 
 
 ## Credential handling
 
-No database URLs, passwords, signing keys, or account passwords are recorded here or in source control. The user chose not to rotate exposed database passwords. The runtime should retain only restricted `DATABASE_URL`; the legacy migration/admin variables were marked for deletion in Render and a cleanup deployment began. Confirm their absence in the saved variable list after that deployment. No privileged migration URL is required by normal application requests.
+No database URLs, passwords, signing keys, or account passwords are recorded here or in source control. The user chose not to rotate database passwords. The environment update removing migration/admin settings was accepted and a successful deployment followed, but absence of the variable names was not independently read back. Normal request serving passed with the restricted runtime connection; migration privileges are not used by application requests.

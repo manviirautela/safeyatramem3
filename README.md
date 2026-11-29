@@ -177,7 +177,7 @@ Accident statistics are annual aggregates supplied by Member 2, not road-level a
 
 ## Testing
 
-The database migration PR was merged to `main` as `c028f129dcdcf3b2e9d482d9d33320caa35169c5`. On 2026-11-29, live Supabase schema/RLS checks, public registration/login, saved place/route/search persistence, and restoration after a second Render redeployment passed. A final Render deployment is currently building after removal of the legacy migration/admin environment variables; verify it reaches Live and repeat account login before considering cleanup finished. The current test and deployment status is in [`DATABASE_TEST_REPORT.md`](DATABASE_TEST_REPORT.md).
+The database migration PR was merged to `main` as `c028f129dcdcf3b2e9d482d9d33320caa35169c5`. Live Supabase schema/RLS checks and public account operations passed. Following the environment cleanup deployment, login restored existing PostgreSQL records; logout/login, saving a place, calculating/saving a route, and writing search history all succeeded. Render confirmed the deployment Live and health checks returned HTTP 200. The post-cleanup name list was not re-opened, so the exact saved environment keys were not independently re-verified. The current results and limitations are in [`DATABASE_TEST_REPORT.md`](DATABASE_TEST_REPORT.md).
 
 With a separate, hydrated GIS checkout available beside this repository:
 
