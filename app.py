@@ -977,6 +977,12 @@ def api_find_route():
         boundary_warnings.append(f"Starting point: {src_msg}")
     if not dst_in_chamoli:
         boundary_warnings.append(f"Destination: {dst_msg}")
+    if boundary_warnings:
+        return jsonify({
+            "status": "error",
+            "message": "Both route endpoints must lie inside Chamoli District.",
+            "boundary_warnings": boundary_warnings,
+        }), 400
 
     # 2. Road Network Snapping
     src_node, src_snap_m = find_nearest_road_node(src_lat, src_lon)

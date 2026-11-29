@@ -71,7 +71,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for fuller deployment and overlay rebuild gui
 - AHP and RF class maps preserve the supplied ordinal classes 1–5. The RF probability layer shows the supplied continuous probability values (valid source range 0–0.99055). Alpha transparency combines source NoData with the district boundary polygon.
 - Road features are joined to graph edges by source OSM way ID. Member 2 `mean_susc` classes 1–5 are linearly represented as a 0–100 exposure index for routing and warning display. A route index is a distance-weighted average over only matched road distance; the coverage percentage reports the matched fraction. No matched values produce an unknown index, not zero risk.
 - The shortest route minimizes OSM edge distance. A candidate alternative uses susceptibility-weighted road costs when a sufficiently distinct path exists; it is described as risk-avoiding only if its measured index is lower than the shortest route's index. The algorithm does not claim that every origin/destination has a second route.
-- Settlement directory coordinates are explicitly listed in `app.py`; external geocoder matches are retained only when their coordinates are covered by the committed boundary polygon.
+- Settlement directory coordinates are explicitly listed in `app.py`; external geocoder matches are retained only when their coordinates are covered by the committed boundary polygon. Route requests with either endpoint outside that polygon are rejected before road snapping.
 
 ## Data sources and limitations
 
