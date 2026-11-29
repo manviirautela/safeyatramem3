@@ -11,6 +11,7 @@ import logging
 import secrets
 import time
 import re
+import csv
 from pathlib import Path
 from functools import wraps
 from flask import (Flask, jsonify, render_template, request, session)
@@ -159,7 +160,7 @@ def init_road_network():
 
 init_road_network()
 
-def update_road_graph_risks(G) -> bool:
+def update_road_graph_risks(G, risk_weight=1.0) -> bool:
     """
     Associates documented risk datasets (combined_risk.geojson, landslide_risk.geojson,
     accident_risk.geojson) to edges in G.
@@ -175,6 +176,27 @@ def update_road_graph_risks(G) -> bool:
         d["risk_cost"] = d["distance"]
 
     has_data = False
+
+    # Member 2's audited road-to-raster overlay: 5,948 real road pieces.
+    # Join on source OSM way id and retain the highest susceptibility value
+    # where the same OSM way was sampled in multiple raster pieces.
+    exposure = load_geojson("road_landslide_exposure.geojson")
+    if exposure and exposure.get("features"):
+        by_osm = {}
+        for feat in exposure["features"]:
+            p = feat.get("properties", {})
+            try:
+                score = max(0.0, min(100.0, (float(p["mean_susc"]) - 1.0) * 25.0))
+                oid = str(p.get("osm_id"))
+                by_osm[oid] = max(by_osm.get(oid, 0.0), score)
+            except (KeyError, TypeError, ValueError):
+                continue
+        for _, _, edge in G.edges(data=True):
+            score = by_osm.get(str(edge.get("osm_id")))
+            if score is not None:
+                edge["risk_score"] = score
+                edge["risk_cost"] = edge["distance"] * (1 + 0.5 * score / 100.0)
+        has_data = bool(by_osm)
 
     # 2. Check combined_risk.geojson
     comb = load_geojson("combined_risk.geojson")
@@ -276,7 +298,7 @@ def update_road_graph_risks(G) -> bool:
     for u, v, d in G.edges(data=True):
         r = d.get("risk_score", 0)
         if r > 0:
-            d["risk_cost"] = d["distance"] * (1.0 + (r / 100.0) * 3.0)
+            d["risk_cost"] = d["distance"] * (1.0 + (r / 100.0) * 3.0 * risk_weight)
         else:
             d["risk_cost"] = d["distance"]
 
@@ -514,6 +536,36 @@ def api_roads():
         return jsonify({"status": "unavailable", "message": "Chamoli road network file not found"}), 404
     return jsonify(d)
 
+@app.route("/api/road-exposure")
+def api_road_exposure():
+    d = load_geojson("road_landslide_exposure.geojson")
+    if not d or not d.get("features"):
+        return jsonify({"status": "unavailable", "features": []}), 404
+    return jsonify(d)
+
+@app.route("/api/analytics")
+def api_analytics():
+    def rows(filename):
+        path = DATA_DIR / filename
+        if not path.exists(): return []
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+    yearly = rows("yearly_accident_analysis.csv")
+    accident_summary = rows("accident_summary_statistics.csv")
+    exposure = load_geojson("road_landslide_exposure.geojson") or {}
+    counts = {}
+    for feat in exposure.get("features", []):
+        name = feat.get("properties", {}).get("landslide_exposure")
+        if name: counts[name] = counts.get(name, 0) + 1
+    metrics_path = DATA_DIR / "rf_metrics.json"
+    try:
+        with metrics_path.open(encoding="utf-8") as f: rf_metrics = json.load(f)
+    except (OSError, ValueError): rf_metrics = None
+    return jsonify({"yearly_accidents": yearly, "accident_summary": accident_summary[0] if accident_summary else None, "road_exposure_classes": counts,
+        "exposure_segments": len(exposure.get("features", [])), "rf_metrics": rf_metrics,
+        "rf_preview": "/static/data/rf_susceptibility.png",
+        "ahp_preview": "/static/data/ahp_susceptibility.png" if (DATA_DIR / "ahp_susceptibility.png").exists() else None})
+
 @app.route("/api/landslide")
 def api_landslide():
     d = load_geojson("landslide_risk.geojson")
@@ -569,6 +621,18 @@ def api_statistics():
 
     comb_data = load_geojson("combined_risk.geojson")
     comb_count = len(comb_data.get("features", [])) if (comb_data and comb_data.get("status") != "unavailable") else None
+    exposure_data = load_geojson("road_landslide_exposure.geojson") or {}
+    exposure_count = len(exposure_data.get("features", []))
+    accident_summary_path = DATA_DIR / "accident_summary_statistics.csv"
+    accident_total = None
+    if accident_summary_path.exists():
+        try:
+            with accident_summary_path.open(encoding="utf-8-sig", newline="") as f:
+                accident_rows = list(csv.DictReader(f))
+            if accident_rows:
+                accident_total = int(accident_rows[0]["total_accidents"])
+        except (OSError, ValueError, KeyError):
+            pass
 
     return jsonify({
         "study_area": "Chamoli District, Uttarakhand, India",
@@ -576,7 +640,9 @@ def api_statistics():
         "total_road_km": total_road_km,
         "landslide_zones": ls_count,
         "accident_points": acc_count,
+        "accident_total": accident_total,
         "combined_features": comb_count,
+        "road_exposure_segments": exposure_count,
         "networkx_available": HAS_NETWORKX,
         "boundary_loaded": (DATA_DIR / "chamoli_boundary.geojson").exists(),
         "data_files": {
@@ -584,7 +650,10 @@ def api_statistics():
             "roads.geojson": (DATA_DIR / "roads.geojson").exists(),
             "landslide_risk.geojson": ls_count is not None,
             "accident_risk.geojson": acc_count is not None,
-            "combined_risk.geojson": comb_count is not None
+            "combined_risk.geojson": comb_count is not None,
+            "road_landslide_exposure.geojson": exposure_count > 0,
+            "ahp_susceptibility.png": (DATA_DIR / "ahp_susceptibility.png").exists(),
+            "rf_susceptibility.png": (DATA_DIR / "rf_susceptibility.png").exists()
         }
     })
 
@@ -736,6 +805,10 @@ def api_search():
         lat = float(coord_match.group(1))
         lon = float(coord_match.group(2))
         in_chamoli, status_msg = is_point_in_chamoli(lat, lon)
+        if CHAMOLI_POLYGON is not None:
+            in_chamoli = CHAMOLI_POLYGON.covers(Point(lon, lat))
+        if not in_chamoli:
+            return jsonify([])
         return jsonify([{
             "display_name": f"GPS ({lat:.4f}, {lon:.4f})",
             "name": f"Coordinates {lat:.4f}, {lon:.4f}",
@@ -770,7 +843,7 @@ def api_search():
         "addressdetails": 1,
         "countrycodes": "in",
         "viewbox": "79.0759,31.0723,80.1020,29.9255",
-        "bounded": 0
+        "bounded": 1
     })
     url = f"https://nominatim.openstreetmap.org/search?{params}"
     req = urllib.request.Request(url, headers={
@@ -793,6 +866,9 @@ def api_search():
             seen_coords.add(coord_key)
 
             in_chamoli, boundary_msg = is_point_in_chamoli(lat, lon)
+            if CHAMOLI_POLYGON is not None:
+                in_chamoli = CHAMOLI_POLYGON.covers(Point(lon, lat))
+                boundary_msg = "Inside Chamoli District" if in_chamoli else "Outside Chamoli District"
             addr = r.get("address", {})
             district = addr.get("county") or addr.get("state_district") or addr.get("district") or ("Chamoli" if in_chamoli else "")
             tehsil = addr.get("county") if (addr.get("county") and "tehsil" in addr.get("county").lower()) else ""
@@ -812,6 +888,8 @@ def api_search():
             clean_label = clean_location_label(clean_name, village_town, tehsil, district, state)
             display_name = r.get("display_name", "")
 
+            if not in_chamoli:
+                continue
             matches.append({
                 "display_name": display_name,
                 "name": clean_name,
@@ -906,7 +984,7 @@ def api_find_route():
         }), 400
 
     # 3. Update Road Graph Edge Risk Scores from Documented GIS Datasets
-    has_real_risk_data = update_road_graph_risks(ROAD_GRAPH)
+    has_real_risk_data = update_road_graph_risks(ROAD_GRAPH, lam)
 
     # 4. Dijkstra Pathfinding on Genuine OSM Geometry
     routes = {}

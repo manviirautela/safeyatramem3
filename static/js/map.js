@@ -21,6 +21,7 @@ let leafletLayerControl = null;
 const mapLayers = {
   boundary: null,
   roads: null,
+  exposure: null,
   combined: null,
   landslides: null,
   accidents: null,
@@ -74,6 +75,7 @@ function initSafeYatraMap() {
   // Initialize Layer Groups
   mapLayers.boundary = L.layerGroup().addTo(gMap);
   mapLayers.roads = L.layerGroup().addTo(gMap);
+  mapLayers.exposure = L.layerGroup();
   mapLayers.combined = L.layerGroup();
   mapLayers.landslides = L.layerGroup();
   mapLayers.accidents = L.layerGroup();
@@ -81,6 +83,7 @@ function initSafeYatraMap() {
   // Load GIS Datasets asynchronously
   loadBoundaryLayer();
   loadRoadsLayer();
+  loadRoadExposureLayer();
   loadCombinedRiskLayer();
   loadLandslidesLayer();
   loadAccidentsLayer();
@@ -89,6 +92,7 @@ function initSafeYatraMap() {
   const overlayMaps = {
     '<i class="fa-solid fa-draw-polygon" style="color:#673ab7;width:18px;"></i> Chamoli Boundary': mapLayers.boundary,
     '<i class="fa-solid fa-road" style="color:#1a73e8;width:18px;"></i> Roads Network (OSM)': mapLayers.roads,
+    '<i class="fa-solid fa-mountain" style="color:#e37400;width:18px;"></i> Member 2 Road Exposure': mapLayers.exposure,
     '<i class="fa-solid fa-chart-line" style="color:#6c3483;width:18px;"></i> Combined Road Risk': mapLayers.combined,
     '<i class="fa-solid fa-mountain" style="color:#ea8600;width:18px;"></i> Landslide Zones': mapLayers.landslides,
     '<i class="fa-solid fa-triangle-exclamation" style="color:#b31412;width:18px;"></i> Accident Blackspots': mapLayers.accidents
@@ -121,6 +125,7 @@ function initSafeYatraMap() {
   // Bind Side Panel Layer Checkbox Toggles
   bindLayerToggle("chkLayerBoundary", mapLayers.boundary);
   bindLayerToggle("chkLayerRoads", mapLayers.roads);
+  bindLayerToggle("chkLayerExposure", mapLayers.exposure);
   bindLayerToggle("chkLayerCombined", mapLayers.combined, "Combined risk");
   bindLayerToggle("chkLayerLandslides", mapLayers.landslides, "Landslide");
   bindLayerToggle("chkLayerAccidents", mapLayers.accidents, "Accident");
@@ -130,6 +135,7 @@ function syncCheckboxWithLayer(layer, isChecked) {
   let chkId = null;
   if (layer === mapLayers.boundary) chkId = "chkLayerBoundary";
   else if (layer === mapLayers.roads) chkId = "chkLayerRoads";
+  else if (layer === mapLayers.exposure) chkId = "chkLayerExposure";
   else if (layer === mapLayers.combined) chkId = "chkLayerCombined";
   else if (layer === mapLayers.landslides) chkId = "chkLayerLandslides";
   else if (layer === mapLayers.accidents) chkId = "chkLayerAccidents";
@@ -267,6 +273,26 @@ async function loadRoadsLayer() {
   } catch (err) {
     console.warn("Roads layer error:", err);
   }
+}
+
+async function loadRoadExposureLayer() {
+  try {
+    const res = await fetch("/api/road-exposure");
+    if (!res.ok) return;
+    const data = await res.json();
+    L.geoJSON(data, {
+      style: (feat) => {
+        const cls = feat.properties?.landslide_exposure || "";
+        const color = /very high/i.test(cls) ? "#b31412" : /high/i.test(cls) ? "#e37400" : /moderate/i.test(cls) ? "#f9ab00" : /low/i.test(cls) ? "#57bb8a" : "#1b873f";
+        return { color, weight: 3.5, opacity: 0.9 };
+      },
+      onEachFeature: (feat, layer) => {
+        const p = feat.properties || {};
+        const safe = (v) => escapePopupStr(v == null ? "Not reported" : v);
+        layer.bindPopup(`<b>${safe(p.name || p.highway || "Road segment")}</b><br>Exposure: ${safe(p.landslide_exposure)}<br>Mean susceptibility class: ${safe(p.mean_susc)} / 5<br>High/very high pixels: ${safe(p.pct_high_vhigh)}%<br>Segment length: ${safe(p.length_m)} m<br><small>Member 2 overlay · OSM way ${safe(p.osm_id)}</small>`);
+      }
+    }).addTo(mapLayers.exposure);
+  } catch (err) { console.warn("Road exposure layer error:", err); }
 }
 
 // ── 3. Combined Multi-Criteria Road Risk Layer ─────────────────────────────

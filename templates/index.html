@@ -275,6 +275,12 @@
         </label>
 
         <label class="layer-item">
+          <input type="checkbox" id="chkLayerExposure" />
+          <span class="layer-checkbox-custom"></span>
+          <div class="layer-meta"><span class="layer-name"><i class="fa-solid fa-mountain" style="color:#e37400;"></i> Member 2 Landslide Exposure</span><span class="layer-desc">5,948 measured road pieces · exposure class from raster overlay</span></div>
+        </label>
+
+        <label class="layer-item">
           <input type="checkbox" id="chkLayerLandslides" />
           <span class="layer-checkbox-custom"></span>
           <div class="layer-meta">
@@ -355,7 +361,7 @@
         </div>
         <div class="counter-card">
           <span class="counter-num" id="statAccidents">Pending</span>
-          <span class="counter-title">Accident Records</span>
+          <span class="counter-title">Accidents recorded (2001–2022)</span>
         </div>
       </div>
 
@@ -365,6 +371,18 @@
           <li>Checking file availability...</li>
         </ul>
       </div>
+
+      <section class="dataset-file-health-card" style="margin-top:14px;">
+        <h4 class="dataset-card-title">Accident and exposure analytics</h4>
+        <p id="accidentSummary" class="stats-subtext">Loading source statistics…</p>
+        <div id="exposureChart" aria-label="Road landslide exposure class counts"></div>
+        <div id="accidentChart" aria-label="Annual Chamoli accident counts"></div>
+      </section>
+      <section id="susceptibilityPreviews" class="dataset-file-health-card" style="margin-top:14px;">
+        <h4 class="dataset-card-title">Susceptibility map previews</h4>
+        <p class="stats-subtext">Source map images from Member 1 AHP and Member 2 Random Forest. They are previews, not georeferenced web overlays.</p>
+        <div id="susceptibilityImages"></div>
+      </section>
 
       <div class="about-notice-box" style="background:#f8f9fa;border:1px solid #dadce0;border-radius:8px;padding:12px;font-size:12px;color:#5f6368;">
         <strong><i class="fa-solid fa-circle-info" style="color:#1a73e8;"></i> Technical Accuracy Policy:</strong>
