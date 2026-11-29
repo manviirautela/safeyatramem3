@@ -18,6 +18,8 @@ const DEFAULT_ZOOM = 10;
 let gMap = null;
 let leafletLayerControl = null;
 let documentedBlackspotCandidates = [];
+let blackspotLayerMessage = "Officially documented blackspot sections. One approximate corridor is mapped; one lacks usable coordinates.";
+let combinedRiskMessage = "Combined road risk is unavailable because no road-linked accident observations are supplied; Member 2 landslide exposure remains available.";
 
 const mapLayers = {
   boundary: null,
@@ -115,7 +117,8 @@ function initSafeYatraMap() {
     syncCheckboxWithLayer(e.layer, true);
     if (e.layer.getLayers().length === 0 && (e.layer === mapLayers.combined || e.layer === mapLayers.landslides || e.layer === mapLayers.accidents)) {
       if (e.layer === mapLayers.accidents) showBlackspotStatus();
-      else showLayerUnavailableToast("Dataset awaiting verified field survey inputs from teammates.");
+      else if (e.layer === mapLayers.combined) showLayerUnavailableToast(combinedRiskMessage);
+      else showLayerUnavailableToast("Historical landslide inventory is unavailable.");
     }
   });
 
@@ -182,6 +185,7 @@ function bindLayerToggle(elementId, layerGroup, layerName) {
     if (e.target.checked) {
       if (layerGroup.getLayers().length === 0 && layerName) {
         if (layerGroup === mapLayers.accidents) showBlackspotStatus();
+        else if (layerGroup === mapLayers.combined) showLayerUnavailableToast(combinedRiskMessage);
         else showLayerUnavailableToast(`${layerName} dataset for Chamoli is awaiting verified field survey inputs.`);
       }
       if (!gMap.hasLayer(layerGroup)) {
@@ -345,13 +349,16 @@ async function loadSusceptibilityLayers() {
 async function loadCombinedRiskLayer() {
   try {
     const res = await fetch("/api/combined-risk");
-    if (!res.ok) return;
     const data = await res.json();
+    combinedRiskMessage = data.message || combinedRiskMessage;
     if (data.status === "unavailable" || !data.features || data.features.length === 0) return;
 
     L.geoJSON(data, {
       style: (feat) => {
-        let rawScore = feat.properties?.risk_score ?? 50;
+        const rawScore = feat.properties?.risk_score;
+        if (rawScore === undefined || rawScore === null || Number.isNaN(Number(rawScore))) {
+          return { color: "#6b7280", weight: 4, opacity: 0.75, dashArray: "5 5" };
+        }
         let normScore = rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore);
         return {
           color: getRiskColor(normScore),
@@ -406,9 +413,11 @@ async function loadAccidentsLayer() {
     if (!res.ok) return;
     const data = await res.json();
     documentedBlackspotCandidates = data.documented_candidates || [];
+    blackspotLayerMessage = data.message || blackspotLayerMessage;
     if (data.status === "unavailable" || !data.features || data.features.length === 0) return;
 
     L.geoJSON(data, {
+      style: () => ({ color: "#b31412", weight: 7, opacity: 0.9, lineCap: "round" }),
       pointToLayer: (feat, latlng) => L.circleMarker(latlng, {
         radius: 8,
         fillColor: "#d93025",
@@ -426,11 +435,7 @@ async function loadAccidentsLayer() {
 }
 
 function showBlackspotStatus() {
-  if (documentedBlackspotCandidates.length) {
-    showLayerUnavailableToast(`${documentedBlackspotCandidates.length} documented blackspot candidates lack verified coordinates; no markers are plotted.`);
-  } else {
-    showLayerUnavailableToast("No verified Chamoli accident blackspot coordinates are available.");
-  }
+  showLayerUnavailableToast(blackspotLayerMessage);
 }
 
 // ── Popup HTML Builders ───────────────────────────────────────────────────
@@ -541,9 +546,9 @@ function createLandslidePopupHtml(feat, latlng) {
 function createAccidentPopupHtml(feat, latlng) {
   const p = feat.properties || {};
   const name = p.name || p.location || p.blackspot_name || "Accident Blackspot";
-  const severity = p.severity || p.classification || "High Risk Spot";
-  const incidents = p.incidents || p.accident_count || "Recorded in Registry";
-  const roadDefect = p.factor || p.geometry_hazard || "Sharp Curve / Blind Turn";
+  const geometryStatus = p.geometry_status === "approximate_chainage_on_OSM_route" ? "Approximate chainage corridor" : "Officially identified section";
+  const incidents = p.accident_count == null ? "Not supplied (section record, not crash-level data)" : `${p.accident_count} recorded incidents`;
+  const roadDefect = p.hazard_description || "Not specified in source record";
   const lat = latlng ? latlng.lat.toFixed(5) : "";
   const lon = latlng ? latlng.lng.toFixed(5) : "";
   const safeName = escapePopupStr(name).replace(/'/g, "\\'");
@@ -554,22 +559,32 @@ function createAccidentPopupHtml(feat, latlng) {
         <i class="fa-solid fa-triangle-exclamation popup-type-icon" style="color:#d93025;"></i>
         <div class="popup-header-text">
           <h4 class="popup-title">${escapePopupStr(name)}</h4>
-          <span class="popup-sub">Traffic Safety Blackspot</span>
+          <span class="popup-sub">Officially identified road section</span>
         </div>
       </div>
       <div class="popup-risk-badge" style="background:#d93025;">
-        <i class="fa-solid fa-circle-exclamation"></i> Severity: ${escapePopupStr(severity)}
+        <i class="fa-solid fa-circle-exclamation"></i> ${escapePopupStr(geometryStatus)}
       </div>
       <div class="popup-meta-grid">
         <div class="popup-meta-row">
-          <span class="popup-meta-label">Recorded Cases:</span>
+          <span class="popup-meta-label">Accident count:</span>
           <span class="popup-meta-val">${escapePopupStr(String(incidents))}</span>
+        </div>
+        <div class="popup-meta-row">
+          <span class="popup-meta-label">PWD chainage:</span>
+          <span class="popup-meta-val">${escapePopupStr(String(p.chainage_km || "Not supplied"))} km</span>
+        </div>
+        <div class="popup-meta-row">
+          <span class="popup-meta-label">Source period:</span>
+          <span class="popup-meta-val">${escapePopupStr(p.source_years || "See cited PWD report")}</span>
         </div>
         <div class="popup-meta-row">
           <span class="popup-meta-label">Identified Factor:</span>
           <span class="popup-meta-val">${escapePopupStr(roadDefect)}</span>
         </div>
       </div>
+      <small>Approximate map alignment along OSM road geometry; not a surveyed crash coordinate.</small>
+      ${p.source_url ? `<div><a href="${escapePopupStr(p.source_url)}" target="_blank" rel="noopener">Open Uttarakhand PWD source</a></div>` : ""}
       ${lat && lon ? `<div class="popup-coord-row"><i class="fa-solid fa-crosshairs"></i> ${lat}, ${lon}</div>` : ""}
       <div class="popup-actions-row">
         <button class="popup-action-btn" onclick="window.SafeYatraMap.routeFromHere(${lat}, ${lon}, '${safeName}')">
@@ -586,11 +601,12 @@ function createAccidentPopupHtml(feat, latlng) {
 function createCombinedRiskPopupHtml(feat, latlng) {
   const p = feat.properties || {};
   const corridor = p.road_name || p.corridor || "Chamoli Road Segment";
-  let rawScore = p.risk_score ?? 50;
-  const normScore = rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore);
-  const cat = getRiskCategory(normScore);
-  const col = getRiskColor(normScore);
-  const modelNote = p.factors || p.methodology || "Multi-Criteria Evaluation (Slope + Rainfall + Curve)";
+  const hasScore = p.risk_score !== undefined && p.risk_score !== null && !Number.isNaN(Number(p.risk_score));
+  const rawScore = hasScore ? Number(p.risk_score) : null;
+  const normScore = hasScore ? (rawScore <= 1.0 && rawScore > 0 ? Math.round(rawScore * 100) : Math.round(rawScore)) : null;
+  const cat = hasScore ? getRiskCategory(normScore) : "Unavailable";
+  const col = hasScore ? getRiskColor(normScore) : "#6b7280";
+  const modelNote = p.factors || p.methodology || "No validated combined-risk method or source attributes supplied";
   const lat = latlng ? latlng.lat.toFixed(5) : "";
   const lon = latlng ? latlng.lng.toFixed(5) : "";
   const safeName = escapePopupStr(corridor).replace(/'/g, "\\'");
@@ -605,7 +621,7 @@ function createCombinedRiskPopupHtml(feat, latlng) {
         </div>
       </div>
       <div class="popup-risk-badge" style="background:${col};">
-        <i class="fa-solid fa-shield-halved"></i> Risk Score: ${normScore} / 100 (${cat})
+        <i class="fa-solid fa-shield-halved"></i> ${hasScore ? `Risk Score: ${normScore} / 100 (${cat})` : "Combined risk score unavailable"}
       </div>
       <div class="popup-meta-grid">
         <div class="popup-meta-row">

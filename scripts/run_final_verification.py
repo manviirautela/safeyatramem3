@@ -6,6 +6,9 @@ from __future__ import annotations
 import argparse, csv, hashlib, json, math, sys, time, urllib.request
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+  sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 import numpy as np
 import rasterio
 from PIL import Image
@@ -161,8 +164,8 @@ def run(gis_root: Path):
     for path in ['/static/data/ahp_susceptibility_classes.png','/static/data/rf_susceptibility_classes.png','/static/data/rf_susceptibility_probability.png']:
       a.check(f'Served overlay {Path(path).name}',lambda path=path:(a.require(c.get(path).status_code==200,f'{path} failed'),f"HTTP 200; {len(c.get(path).data):,} bytes")[1])
     def health():
-      d=c.get('/api/statistics').get_json(); a.require(d['road_exposure_segments']==5948,f"stats exposure {d['road_exposure_segments']}"); a.require(d['landslide_zones']==62,f"history count {d['landslide_zones']}"); a.require(d['data_files']['accident_risk.geojson'] is False,'empty blackspot layer marked available'); return json.dumps(d['data_files'],sort_keys=True)
-    a.check('Statistics counts and data availability status',health)
+      d=c.get('/api/statistics').get_json(); a.require(d['road_exposure_segments']==5948,f"stats exposure {d['road_exposure_segments']}"); a.require(d['landslide_zones']==62,f"history count {d['landslide_zones']}"); a.require(d['accident_points']==0,'blackspot sections were counted as individual crash points'); a.require(d['official_blackspot_sections_mapped']==1,'mapped blackspot section count mismatch'); a.require(d['data_files']['accident_risk.geojson'] is True,'official blackspot corridor not marked available'); return json.dumps(d['data_files'],sort_keys=True)
+    a.check('Statistics counts and blackspot availability status',health)
     # Search: local known names, aliases, prefixes, out-of-bound GPS, external geocoder-free behavior.
     for name in ['Gopeshwar','Chamoli','Joshimath','Jyotirmath','Karnaprayag','Nandprayag','Pipalkoti','Badrinath','Govindghat','Gairsain','Tharali','Narayanbagar','Dewal','Pokhari','Ghat','Nandanagar','Tapovan']:
       def search(name=name):

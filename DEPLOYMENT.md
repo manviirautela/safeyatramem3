@@ -3,7 +3,7 @@
 ## Runtime requirements
 
 - Python 3.10 or newer and the packages in `requirements.txt`.
-- `static/data/` in the build artifact (including all three susceptibility PNGs, the manifest, boundary, OSM roads, road exposure and historic inventory).
+- `static/data/` in the build artifact (including all three susceptibility PNGs, the manifest, boundary, OSM roads, road exposure, historic inventory, blackspot corridor GeoJSON and source inventory).
 - No GIS desktop software, GDAL, Rasterio or source GeoTIFFs are needed at runtime. Those are only needed to rebuild overlays.
 - An HTTPS-capable production WSGI host. OpenStreetMap tile access is an external browser dependency; Nominatim search is optional and can be rate-limited.
 
@@ -43,6 +43,8 @@ git lfs ls-files
 
 From the app checkout, run `python -m pip install -r requirements-raster-build.txt`, then `python scripts/build_susceptibility_overlays.py --gis-root ../Safeyatra-chamoli`. The builder validates the AHP source files, checks raster values, applies the project GADM boundary/NoData mask, and reprojects to Leaflet's EPSG:3857 display grid. Do not copy source TIFFs into the Member 3 application repository.
 
+The verified Kasba Ghat blackspot corridor is committed in `static/data/accident_risk.geojson`. To regenerate it from the app's current OSM roads, install app dependencies and run `python scripts/build_blackspot_geojson.py`. It references the official PWD chainage 17.000–17.750 km along the Nandprayag–Ghat OSM route; the line is approximate, not a surveyed PWD centerline. Sanaga Bend/Rangtoli remains unplotted because the PWD GIS coordinate is the placeholder 30,79. No GIS desktop installation or write to the team repository is required.
+
 ## Verification after deployment
 
 1. Request `/healthz`, `/`, `/api/statistics`, `/api/analytics`, `/api/road-exposure`, `/api/landslide`, and `/api/accidents`.
@@ -56,9 +58,10 @@ From the app checkout, run `python -m pip install -r requirements-raster-build.t
 - The Chamoli GADM 4.1 polygon is a project reference boundary, not a legal survey.
 - OSM road data is a static undirected extract and does not provide live closure, speed, access restriction or traffic information. No travel time is calculated.
 - Route susceptibility coverage can be incomplete; unknown edges remain distance-only for pathfinding and are explicitly reported. A lower-exposure label requires 100% coverage for both paths.
-- Historical accident statistics are annual aggregates; no blackspot points are shown without verified coordinates. Susceptibility is not a real-time forecast or a safety guarantee.
+- Historical accident statistics are annual aggregates. Kasba Ghat is an approximate linear reference, not a surveyed point or PWD centerline; Sanaga Bend/Rangtoli is retained as an unlocated record because its official coordinate is a placeholder. The blackspot layer represents identified sections, not crash-level data.
+- No combined road-risk score is published because the road exposure segments contain landslide exposure only and no geocoded crashes or road-linked accident counts are available. Landslide road exposure and its route index remain available independently.
 - Nominatim and public OSM tiles are third-party services. Use a provider and follow its usage policy for public traffic.
-- The 2 documented blackspot inventory rows lack coordinates and a chainage reference origin. `/api/accidents` returns these records separately from the empty point FeatureCollection; no map markers or route alerts are inferred from them.
+- `/api/accidents` returns one approximate blackspot corridor and both documented records. `/api/find-route` warns when a route comes within 100 m of the mapped Kasba Ghat section; this tolerance accommodates alignment uncertainty and is not a risk score.
 
 ## Hosting selection
 

@@ -17,15 +17,48 @@ class FinalFeatureTests(unittest.TestCase):
     self.assertEqual(response.json["status"], "ok")
 
 
-  def test_blackspot_candidates_are_not_fabricated_into_points(self):
+  def test_blackspot_corridor_is_official_and_unplottable_site_stays_unlocated(self):
     response = webapp.app.test_client().get("/api/accidents")
     self.assertEqual(response.status_code, 200)
-    self.assertEqual(response.json["status"], "documented_candidates_unlocated")
-    self.assertEqual(response.json["features"], [])
+    self.assertEqual(response.json["status"], "partial_verified_blackspots")
+    self.assertEqual(len(response.json["features"]), 1)
+    feature = response.json["features"][0]
+    self.assertEqual(feature["geometry"]["type"], "LineString")
+    self.assertEqual(feature["properties"]["chainage_km"], "17.000–17.750")
+    self.assertEqual(feature["properties"]["geometry_status"], "approximate_chainage_on_OSM_route")
+    self.assertIsNone(feature["properties"]["accident_count"])
     candidates = response.json["documented_candidates"]
     self.assertEqual(len(candidates), 2)
     self.assertTrue(all(row["latitude"] is None and row["longitude"] is None for row in candidates))
+    self.assertEqual(candidates[1]["official_gis_coordinate"], [30.0, 79.0])
+    self.assertEqual(candidates[1]["coordinate_status"], "unlocated_official_placeholder_coordinate")
     self.assertTrue(all(row["accident_count"] is None for row in candidates))
+
+
+  def test_combined_risk_explains_missing_road_level_accidents(self):
+    response = webapp.app.test_client().get("/api/combined-risk")
+    self.assertEqual(response.status_code, 200)
+    self.assertEqual(response.json["status"], "unavailable")
+    self.assertEqual(response.json["features"], [])
+    self.assertFalse(response.json["available_inputs"]["road_linked_accident_records"])
+    self.assertIn("road-linked accident", response.json["message"])
+
+
+  def test_statistics_separate_crash_points_from_blackspot_sections(self):
+    response = webapp.app.test_client().get("/api/statistics")
+    self.assertEqual(response.status_code, 200)
+    self.assertEqual(response.json["accident_points"], 0)
+    self.assertEqual(response.json["official_blackspot_sections_mapped"], 1)
+
+
+  def test_nandprayag_ghat_route_warns_near_official_blackspot_corridor(self):
+    client = webapp.app.test_client()
+    response = client.post("/api/find-route", json={
+      "source_lat": 30.3279, "source_lon": 79.3214,
+      "dest_lat": 30.25848, "dest_lon": 79.44812, "lambda": 0.5,
+    })
+    self.assertEqual(response.status_code, 200)
+    self.assertTrue(any("Kasba Ghat" in message for message in response.json["route_warnings"]))
 
 
   def test_risk_weight_can_select_longer_lower_exposure_path(self):

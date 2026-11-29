@@ -778,26 +778,30 @@ def api_landslide():
 @app.route("/api/accidents")
 def api_accidents():
     d = load_geojson("accident_risk.geojson")
-    if d is None or d.get("status") == "unavailable" or len(d.get("features", [])) == 0:
-        inventory_path = DATA_DIR / "blackspot_inventory.json"
-        inventory = json.loads(inventory_path.read_text(encoding="utf-8")) if inventory_path.exists() else {"candidates": []}
-        return jsonify({
-            "type": "FeatureCollection", "features": [],
-            "status": "documented_candidates_unlocated" if inventory.get("candidates") else "unavailable",
-            "message": "Documented blackspot candidates have no verified coordinates; no markers or route warnings are plotted.",
-            "documented_candidates": inventory.get("candidates", []),
-        })
-    return jsonify(d)
+    if d is None:
+        d = {"type": "FeatureCollection", "features": []}
+    inventory_path = DATA_DIR / "blackspot_inventory.json"
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8")) if inventory_path.exists() else {"candidates": []}
+    has_mapped_section = bool(d.get("features")) and d.get("status") != "unavailable"
+    return jsonify({
+        **d,
+        "status": "partial_verified_blackspots" if has_mapped_section else "documented_candidates_unlocated",
+        "message": ("One PWD-identified blackspot is shown as an approximate chainage corridor. The Sanaga Bend record is documented but not mapped because its official coordinate is a placeholder and its chainage cannot be matched to a verified road geometry." if has_mapped_section else "Two PWD-identified Chamoli blackspot sections are documented, but no usable site geometry is available to plot; no map markers or route warnings are inferred."),
+        "documented_candidates": inventory.get("candidates", []),
+        "data_limitations": ["These are official identified blackspot sections, not individual geocoded crash records; no accident count or crash probability is available."],
+    })
 
 @app.route("/api/combined-risk")
 def api_combined_risk():
     d = load_geojson("combined_risk.geojson")
-    if d is None or d.get("status") == "unavailable" or len(d.get("features", [])) == 0:
-        return jsonify({
-            "status": "unavailable",
-            "message": "Chamoli combined risk dataset not available yet. Multi-criteria model awaiting survey inputs."
-        }), 404
-    return jsonify(d)
+    if d is not None and d.get("status") != "unavailable" and len(d.get("features", [])) > 0:
+        return jsonify(d)
+    return jsonify({
+        "type": "FeatureCollection", "features": [], "status": "unavailable",
+        "district": "Chamoli", "state": "Uttarakhand",
+        "message": "Combined road-risk segments are unavailable because the supplied 5,948 road segments contain landslide exposure only. The accident analysis provides annual district aggregates and named blackspots, but no geocoded crashes or road-linked accident counts; there is no valid join or basis for combined scores. The Member 2 landslide exposure layer remains available.",
+        "available_inputs": {"road_landslide_exposure_segments": len((load_geojson("road_landslide_exposure.geojson") or {}).get("features", [])), "annual_accident_aggregates": True, "documented_blackspot_records": 2, "road_linked_accident_records": False},
+    }), 200
 
 @app.route("/api/statistics")
 def api_statistics():
@@ -823,7 +827,10 @@ def api_statistics():
     ls_count = len(ls_data.get("features", [])) if (ls_data and ls_data.get("status") != "unavailable") else None
 
     acc_data = load_geojson("accident_risk.geojson")
-    acc_count = len(acc_data.get("features", [])) if (acc_data and acc_data.get("status") != "unavailable") else None
+    acc_data_available = bool(acc_data and acc_data.get("status") != "unavailable")
+    acc_features = acc_data.get("features", []) if acc_data_available else []
+    acc_count = sum(1 for feature in acc_features if (feature.get("geometry") or {}).get("type") == "Point") if acc_data_available else None
+    blackspot_section_count = sum(1 for feature in acc_features if (feature.get("geometry") or {}).get("type") in {"LineString", "MultiLineString"}) if acc_data_available else None
 
     comb_data = load_geojson("combined_risk.geojson")
     comb_count = len(comb_data.get("features", [])) if (comb_data and comb_data.get("status") != "unavailable") else None
@@ -846,6 +853,7 @@ def api_statistics():
         "total_road_km": total_road_km,
         "landslide_zones": ls_count,
         "accident_points": acc_count,
+        "official_blackspot_sections_mapped": blackspot_section_count,
         "accident_total": accident_total,
         "combined_features": comb_count,
         "road_exposure_segments": exposure_count,
@@ -855,7 +863,7 @@ def api_statistics():
             "chamoli_boundary.geojson": CHAMOLI_POLYGON is not None and CHAMOLI_POLYGON.is_valid,
             "roads.geojson": (DATA_DIR / "roads.geojson").exists(),
             "landslide_risk.geojson": ls_count is not None and ls_count > 0,
-            "accident_risk.geojson": acc_count is not None,
+            "accident_risk.geojson": acc_data_available,
             "combined_risk.geojson": comb_count is not None,
             "road_landslide_exposure.geojson": exposure_count > 0,
             "ahp_susceptibility_classes.png": (DATA_DIR / "ahp_susceptibility_classes.png").exists(),
@@ -1170,6 +1178,36 @@ def api_search():
 # 8. ROUTE FINDER (REAL ROAD NETWORK DIJKSTRA ROUTING)
 # ─────────────────────────────────────────────────────────────────────────────
 
+def route_blackspot_warnings(route_feature):
+    """Return warnings only when a route intersects an official, mappable blackspot corridor."""
+    try:
+        blackspots = load_geojson("accident_risk.geojson") or {}
+        route_geom = shape(route_feature.get("geometry", {}))
+        if route_geom.is_empty:
+            return []
+        from pyproj import Transformer
+        from shapely import transform as transform_geom
+        # UTM 44N is appropriate for Chamoli; measure proximity in metres.
+        project = Transformer.from_crs("EPSG:4326", "EPSG:32644", always_xy=True).transform
+        route_m = transform_geom(route_geom, project, interleaved=False)
+        warnings = []
+        for feature in blackspots.get("features", []):
+            geom_data = feature.get("geometry")
+            if not geom_data:
+                continue
+            blackspot_m = transform_geom(shape(geom_data), project, interleaved=False)
+            # 100 m tolerates local OSM vs PWD chainage alignment differences.
+            if route_m.distance(blackspot_m) <= 100:
+                p = feature.get("properties", {})
+                warnings.append({"id": p.get("id"), "name": p.get("name"), "road_name": p.get("road_name"),
+                    "chainage_km": p.get("chainage_km"), "alignment_tolerance_m": 100,
+                    "message": f"Route passes within 100 m of the officially identified {p.get('name', 'blackspot')} section. The mapped corridor is approximate; this is not an accident probability."})
+        return warnings
+    except Exception as exc:
+        logging.warning("Could not compare route to blackspot corridors: %s", exc)
+        return []
+
+
 @app.route("/api/find-route", methods=["POST"])
 def api_find_route():
     if not HAS_NETWORKX:
@@ -1481,6 +1519,10 @@ def api_find_route():
         if not feature:
             continue
         props = feature.get("properties", {})
+        blackspot_warnings = route_blackspot_warnings(feature)
+        props["blackspot_warnings"] = blackspot_warnings
+        for warning in blackspot_warnings:
+            route_warnings.append(f"{route_label}: {warning['message']}")
         score = props.get("risk_score")
         coverage = props.get("risk_coverage_pct")
         if score is None:

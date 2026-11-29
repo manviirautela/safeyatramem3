@@ -7,9 +7,9 @@
 
 ## Summary
 
-- **Automated checks:** 67 total; 67 PASS; 0 FAIL; 0 BLOCKED.
-- **Requested route pairs:** 15 baseline pairs plus 30 additional pairs; all 45 returned real connected routes, 0 blocked.
-- **Post-fix status:** all automated checks passed. The composite-risk API remains HTTP 404 `status=unavailable` because its source layer was not supplied. The accident endpoint now returns HTTP 200 with an empty point FeatureCollection and the two documented, unlocated candidates; it does not invent markers.
+- **Prior full audit:** 67 automated checks and 45 Chamoli route combinations passed at the earlier audited revision.
+- **Latest blackspot follow-up:** 11/11 focused unit tests and 30/30 extended actual route combinations passed. The official Kasba Ghat chainage corridor, route warnings, statistics, and data limitation APIs were retested; see the dated follow-up below. This supersedes the earlier section that described both blackspots as unlocated and the combined-risk API as HTTP 404.
+- **Current endpoint status:** `/api/accidents` returns HTTP 200 with one approximate mapped PWD corridor and both official inventory records; `/api/combined-risk` returns HTTP 200 with `status=unavailable` and the specific missing road-linked accident inputs.
 - **Public deployment readiness:** runtime files and clean dependency installation verified. A public hosting account/domain was not configured by this audit.
 
 ## Test environment
@@ -181,3 +181,20 @@ The route audit independently checked graph-edge geometry, distances and exposur
 ### Actual preview screenshot
 
 ![Actual local SafeYatra browser screenshot, 1280 × 670](screenshots/homepage-desktop.jpg)
+
+## Blackspot and combined-risk follow-up — 2026-11-29
+
+The prior report's blackspot and composite-layer statuses were replaced after reviewing Member 1/2 sources and official Uttarakhand PWD records. The Member 2 blackspot inventory names Kasba Ghat and Sanaga Bend/Rangtoli but contains no usable coordinates or crash counts. The official [PWD blackspots report](https://cdnbbsr.s3waas.gov.in/s31e0a84051e6a4a7381473328f43c4884/uploads/2025/05/202505081831439741.pdf) specifies Kasba Ghat chainage 17.000–17.750 km on Nandprayag–Ghat Motor Road and Sanaga Bend chainage 4.150–4.200 km. The current [PWD GIS record](https://pwduk.in/im/features/index?ee_office_id=8) identifies the latter under Chamoli Harmani Rangtoli Lasi Motor Road, ID 1877, but reports 30.000000,79.000000, which is a placeholder rather than a site coordinate. Neither source supplies site-level crash counts.
+
+| Verification | Result |
+|---|---|
+| `/api/accidents` | HTTP 200; one mappable official section plus both inventory records. The response marks the geometry approximate and records the second site's unusable coordinate; neither record has an accident count or score. |
+| Kasba Ghat GeoJSON geometry | `LineString`, 750.00 m after projection to EPSG:32644; bounds 79.44151–79.44666°E, 30.26042–30.26300°N; fully inside the project Chamoli boundary. Geometry is generated from the official chainage along the app's Nandprayag→Ghat OSM route after its 255 m NH7 connector, not a surveyed PWD centerline. |
+| Route warnings | A real Nandprayag→Ghat route receives the Kasba Ghat warning. Both shortest and alternative route geometries are compared in UTM 44N; the 100 m tolerance is disclosed as alignment tolerance, not a risk threshold. Other routes remain unaffected unless they approach the mapped corridor. |
+| Statistics | API distinguishes `accident_points: 0` from `official_blackspot_sections_mapped: 1`; the line is not counted as a crash point. |
+| `/api/combined-risk` | HTTP 200, `status=unavailable`, empty FeatureCollection and specific reason. The 5,948 road features represent landslide exposure only; annual accident aggregates have no road/location keys, and the Member 2 `accident_risk_features.csv` and `road_conditions.csv` contain headers but no rows. There is no scientifically supportable road-level accident join, weight set, or combined score. The landslide exposure layer and routing scores remain in place. |
+| Browser preview | Local app loaded on port 5001. Accident and combined-risk descriptions replaced the generic unavailable text; the accident overlay toggled on, the blackspot legend appeared, the popup showed the official source and chainage with no fabricated count, and browser console reported 0 errors/warnings. |
+| Software checks | 11/11 focused unit tests passed; `scripts/run_extended_route_audit.py` passed all 30 real Chamoli route pairs; Python compilation, JavaScript syntax check, `pip check`, and `git diff --check` passed. |
+| Team repository | Read-only during this follow-up; `git status` remained clean. |
+
+Runtime now requires `pyproj>=3.6` for metre-based route-to-corridor proximity checks. The app dependency install and `pip check` completed successfully. The reproducible corridor generator is `scripts/build_blackspot_geojson.py` and consumes committed road geometry; it does not edit the team GIS repository or retrain the model.
