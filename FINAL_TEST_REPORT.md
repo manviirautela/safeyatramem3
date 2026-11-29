@@ -12,7 +12,7 @@
 - **Current endpoint status:** `/api/accidents` returns HTTP 200 with one approximate mapped PWD corridor and both official inventory records; `/api/combined-risk` returns HTTP 200 with `status=unavailable` and the specific missing road-linked accident inputs.
 - **Public deployment readiness:** runtime files and clean dependency installation verified. A public hosting account/domain was not configured by this audit.
 - **Final browser follow-up (2026-11-29):** Playwright 1.65.2 with Chrome verified 1440×1000 desktop, 768×1024 tablet and 390×844 mobile. No horizontal overflow or JavaScript exceptions; all three raster switches, road exposure, analytics, methodology, a real route comparison and the Kasba Ghat warning were exercised. Actual feature screenshots and machine-readable browser results are under `screenshots/final/`.
-- **Final branch status:** 7 commits ahead of `main`; `git merge-tree` found no conflicting paths. The branch remains unmerged pending owner approval.
+- **Final branch status:** development branch is ahead of `main`; GitHub reports the open PR mergeable and local `git merge-tree` found no conflicting paths. The branch remains unmerged pending owner approval.
 - **Deployment status:** render.yaml is pinned to this development branch and the app is prepared for a free preview service. No hosting identity/service is authorized or configured, so a public deployment URL and live-host verification are not available yet.
 
 ## Test environment
@@ -108,7 +108,7 @@ For Gopeshwar–Karnaprayag, λ=0, 0.5 and 1.5 retained the 41.52 km distance-sh
 - Supplied summary: 979 recorded annual accidents, 2001–2022 (22 years); annual mean 44.5 and median 42.5. Year-by-year app CSV exactly matched Member 2's source CSV.
 - Supplied spatial RF metrics: ROC-AUC 0.828385, balanced accuracy 0.723994, precision 0.733945, recall 0.689655, F1 0.711111. App JSON exactly matched source.
 - Ten susceptibility-model feature-importance rows exactly matched Member 2's source CSV and appeared in the analytics dashboard.
-- Member 2 supplies two named/chainaged blackspot candidates, now returned by the API with null coordinates and no accident counts. No point features or route proximity warnings are drawn. Annual aggregates are not road-specific risk probabilities.
+- Member 2 supplies two named/chainaged blackspot candidates. The API returns both without counts; one has an approximate line feature derived from official Kasba Ghat chainage and emits a 100 m route-proximity warning. Sanaga Bend/Rangtoli is not mapped because the official PWD GIS coordinate is a non-local placeholder. Annual aggregates are not road-specific risk probabilities.
 - Model validation caveat from source: only 62 historical polygons; background samples are not confirmed landslide-free; results are experimental and inventory-dependent. No retraining was performed.
 
 ## API and performance measurements
