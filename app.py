@@ -7,6 +7,7 @@ import os
 import json
 import math
 import hashlib
+import hmac
 import logging
 import secrets
 import time
@@ -15,6 +16,7 @@ import csv
 from pathlib import Path
 from functools import wraps
 from flask import (Flask, jsonify, render_template, request, session)
+from werkzeug.security import check_password_hash, generate_password_hash
 
 try:
     import networkx as nx
@@ -39,6 +41,11 @@ except ImportError:
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", secrets.token_hex(32))
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() in {"1", "true", "yes"},
+)
 logging.basicConfig(level=logging.INFO)
 
 BASE_DIR = Path(__file__).parent
@@ -82,14 +89,9 @@ def is_point_in_chamoli(lat: float, lon: float) -> tuple[bool, str]:
         return in_bbox, "Inside Chamoli bbox" if in_bbox else "Outside Chamoli District study area"
 
     pt = Point(lon, lat)  # Shapely uses (x, y) = (lon, lat)
-    if CHAMOLI_POLYGON.contains(pt):
+    if CHAMOLI_POLYGON.covers(pt):
         return True, "Inside Chamoli District"
-    
-    # Check proximity to border (within ~2 km of border)
-    dist_deg = CHAMOLI_POLYGON.distance(pt)
-    if dist_deg < 0.025:
-        return True, "Near Chamoli District border"
-    
+
     return False, "Location lies outside Chamoli District study boundary"
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -487,7 +489,21 @@ def _save_users(users):
         json.dump(users, f, indent=2)
 
 def _hash_pw(pw: str) -> str:
-    return hashlib.sha256(pw.encode()).hexdigest()
+    return generate_password_hash(pw, method="scrypt")
+
+def _verify_pw(pw: str, stored_hash: str) -> tuple[bool, bool]:
+    """Verify modern hashes and migrate legacy unsalted SHA-256 on success."""
+    if not isinstance(stored_hash, str):
+        return False, False
+    if stored_hash.startswith(("scrypt:", "pbkdf2:")):
+        try:
+            return check_password_hash(stored_hash, pw), False
+        except (ValueError, TypeError):
+            return False, False
+    if re.fullmatch(r"[a-fA-F0-9]{64}", stored_hash):
+        matches = hmac.compare_digest(hashlib.sha256(pw.encode()).hexdigest(), stored_hash.lower())
+        return matches, matches
+    return False, False
 
 def login_required(f):
     @wraps(f)
@@ -1248,8 +1264,12 @@ def api_login():
     pw = data.get("password") or ""
     users = _load_users()
     u = users.get(email)
-    if not u or u["pw_hash"] != _hash_pw(pw):
+    valid_password, needs_rehash = _verify_pw(pw, u.get("pw_hash", "") if u else "")
+    if not u or not valid_password:
         return jsonify({"status": "error", "message": "Invalid email or password"}), 401
+    if needs_rehash:
+        u["pw_hash"] = _hash_pw(pw)
+        _save_users(users)
     session["user"] = {"email": email, "name": u["name"]}
     return jsonify({"status": "ok", "name": u["name"], "email": email})
 

@@ -1,56 +1,42 @@
 # Safe Yatra deployment
 
-## Local or VM deployment
+See [README.md](README.md) for the full feature list, architecture, local installation, GIS/routing methodology, data sources and limitations.
 
-1. Use Python 3.10 or newer and install the listed dependencies:
+## Production service
 
-   ```powershell
-   py -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
+Use Python 3.10+ and install the runtime packages plus Gunicorn:
 
-2. Set a persistent Flask secret before starting the service:
+```bash
+python -m pip install -r requirements.txt gunicorn
+gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} app:app
+```
 
-   ```powershell
-   $env:SECRET_KEY = "replace-with-a-long-random-secret"
-   flask --app app run --host 0.0.0.0 --port 8000
-   ```
+Configure a persistent, randomly generated `SECRET_KEY` in the deployment platform. Set `COOKIE_SECURE=true` when served over HTTPS. The Flask development server is for local use only. Include the complete `static/data/` directory in the deployment artifact. Keep the service on one worker unless the host has sufficient memory for multiple copies of the 78k-node road graph and spatial index.
 
-   For production, run `app:app` with a WSGI server such as Waitress on Windows or Gunicorn on Linux behind HTTPS. Do not use Flask's development server in production. Persist `users.json` only if the existing local account feature is required; it is file-backed and not suitable for multi-instance deployments.
+The file-backed `users.json` account store is only suitable for a single-instance demo. It is ignored by Git and created at runtime; for public multi-instance deployment use a managed database. Do not copy user data from prior Git history into a production deployment.
 
-3. Keep `static/data/` intact. It contains the Chamoli boundary and OSM network, Member 2's 5,948-feature `road_landslide_exposure.geojson`, accident analytics, reprojected AHP/RF raster overlays, and `susceptibility_rasters.json`. The class overlays and probability overlay are served as static PNG images; no raster GIS library is required at runtime.
+The web map depends on outbound access to its tile service and Nominatim. Respect Nominatim's usage policy; use a hosted geocoding service appropriate for production-scale traffic. No GeoTIFF/GDAL/Rasterio dependency is required at runtime.
 
-4. Open `/` and check `/api/statistics`, `/api/road-exposure`, and `/api/analytics`.
+## Rebuild raster overlays (optional)
 
-## Rebuilding the raster overlays
+The committed app already contains the generated PNG overlays and `static/data/susceptibility_rasters.json`. To regenerate them, first retrieve only the required source TIFFs from a separate GIS repository checkout:
 
-The committed Leaflet overlays were generated from the actual LFS rasters and masked to the web app's Chamoli boundary. To reproduce them, hydrate only the source TIFFs from a GIS repository checkout (the full repository's LFS download is much larger):
-
-```powershell
+```bash
 git lfs install
 git lfs pull --include="member1_gis/13_final_outout/Safeyatra_susceptibility_ahp-final_map.tif,member1_gis/00_Project/SafeYatra_Susceptibility_Classes.tif,member2_accidents/output/landslide_random_forest/chamoli_landslide_susceptibility_5_classes.tif,member2_accidents/output/landslide_random_forest/chamoli_landslide_susceptibility_probability.tif"
 git lfs checkout
 git lfs ls-files
 ```
 
-Then, from the Member 3 checkout, install optional build dependencies and render:
+From the Member 3 app checkout, install optional build packages and pass the GIS checkout path:
 
-```powershell
-pip install -r requirements-raster-build.txt
-python scripts/build_susceptibility_overlays.py --gis-root ..\Safeyatra-chamoli
+```bash
+python -m pip install -r requirements-raster-build.txt
+python scripts/build_susceptibility_overlays.py --gis-root ../Safeyatra-chamoli
 ```
 
-The build checks that Member 1's class raster is pixel-identical to its final AHP map, validates RF probability in [0, 1], reprojects each output to EPSG:3857 with nearest-neighbor resampling, and preserves NoData and pixels outside the Chamoli boundary as alpha transparency. It records input hashes and grid metadata in `static/data/susceptibility_rasters.json`.
+The build verifies the supplied AHP class raster against the final AHP map, validates Random Forest probability range, reprojects to EPSG:3857, and applies NoData and district-boundary alpha transparency. This is a build-time operation only. Never commit the large source GeoTIFFs to the Member 3 app repository.
 
-Nominatim search and OpenStreetMap tiles need outbound internet access. Search results are filtered against the supplied Chamoli boundary polygon. Follow the public Nominatim usage policy and use a suitable hosted geocoder for production traffic.
+## Operations check
 
-## Dataset notes
-
-All supplied GeoTIFFs use EPSG:32644, a common 3,529 × 4,438 grid at approximately 28.64 m. The Member 1 final AHP map has class values 1–5 and NoData 0; it is pixel-identical to the separately supplied AHP class file. Member 2's five-class raster has values 1–5 and NoData 0. Its probability raster has valid values from 0 to 0.99055 and NoData −9999.
-
-Road exposure is linked to the existing OSM road graph by `osm_id`. The displayed routing index converts Member 2's `mean_susc` class range (1–5) linearly to 0–100 for the existing routing cost scale; the popup preserves the original class and the exposure label. It represents susceptibility exposure, not a calibrated probability of a future landslide. Member 2's annual accident analysis covers 2001–2022 (979 compiled records); it is shown as aggregate analytics, not as fabricated point locations. Accident point/blackspot GeoJSON files in the source web app remain empty placeholders.
-
-## Branch and pull request
-
-This implementation is prepared on `codex/member3-safeyatra-complete`. Push the branch to a personal fork and open a pull request targeting `manviirautela/safeyatramem3:main`. The original team repository's default branch is not changed by this local work.
+After deploy, verify `/`, `/api/statistics`, `/api/road-exposure`, and `/api/analytics`. Confirm the three raster overlays load in the Layers panel and test route requests within the supplied district polygon. Routes can be unavailable where the committed OSM graph has no connected path. A missing exposure match is reported as unknown; it must not be interpreted as zero risk.
