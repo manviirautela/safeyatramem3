@@ -1,0 +1,2001 @@
+/* ==========================================================================
+   SAFE YATRA – GOOGLE MAPS-INSPIRED GIS NAVIGATION STYLESHEET
+   Clean White Interface · Minimal Shadows · Blue Highlights · Responsive
+   ========================================================================== */
+
+:root {
+  --g-blue: #1a73e8;
+  --g-blue-hover: #1557b0;
+  --g-blue-light: #e8f0fe;
+  --g-surface: #ffffff;
+  --g-bg: #f8f9fa;
+  --g-border: #dadce0;
+  --g-border-light: #ebebeb;
+  --g-text: #202124;
+  --g-text-secondary: #5f6368;
+  --g-text-tertiary: #80868b;
+  --g-shadow-elevation-1: 0 1px 2px rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+  --g-shadow-elevation-2: 0 2px 6px rgba(60,64,67,0.25), 0 1px 2px rgba(60,64,67,0.15);
+  --g-shadow-elevation-3: 0 4px 12px rgba(60,64,67,0.2), 0 2px 4px rgba(60,64,67,0.12);
+  --g-radius-pill: 24px;
+  --g-radius-card: 12px;
+  --g-radius-sm: 8px;
+  --font-family: 'Google Sans', 'Roboto', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  
+  /* Risk Palette */
+  --risk-very-low: #1b873f;
+  --risk-low: #57bb8a;
+  --risk-moderate: #f9ab00;
+  --risk-high: #e37400;
+  --risk-very-high: #d93025;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-family);
+  color: var(--g-text);
+  background-color: var(--g-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --------------------------------------------------------------------------
+   1. MAP FULLSCREEN CANVAS
+   -------------------------------------------------------------------------- */
+.map-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.leaflet-control-zoom {
+  display: none !important; /* Replaced by custom Google Maps style controls */
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.8) !important;
+  font-size: 10px !important;
+  color: var(--g-text-tertiary) !important;
+  padding: 2px 6px !important;
+  border-top-left-radius: 4px;
+}
+
+/* --------------------------------------------------------------------------
+   2. TOP FLOATING SEARCH BAR (Google Maps style)
+   -------------------------------------------------------------------------- */
+.gmaps-search-container {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  width: 392px;
+  max-width: calc(100vw - 24px);
+}
+
+.search-box-card {
+  display: flex;
+  align-items: center;
+  background: var(--g-surface);
+  height: 48px;
+  border-radius: var(--g-radius-pill);
+  box-shadow: var(--g-shadow-elevation-2);
+  padding: 0 8px;
+  transition: box-shadow 0.2s ease, border-radius 0.15s ease;
+  border: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.search-box-card:focus-within {
+  box-shadow: var(--g-shadow-elevation-3);
+}
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--g-text-secondary);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  background-color: rgba(60, 64, 67, 0.08);
+  color: var(--g-text);
+}
+
+.search-input-wrapper {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 4px;
+}
+
+.search-input {
+  width: 100%;
+  height: 38px;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--g-text);
+  background: transparent;
+  padding: 0 4px;
+}
+
+.search-input::placeholder {
+  color: var(--g-text-tertiary);
+  font-weight: 400;
+}
+
+.clear-search-btn {
+  background: transparent;
+  border: none;
+  color: var(--g-text-tertiary);
+  cursor: pointer;
+  padding: 4px;
+  font-size: 14px;
+}
+
+.clear-search-btn:hover {
+  color: var(--g-text);
+}
+
+.search-divider {
+  width: 1px;
+  height: 24px;
+  background-color: var(--g-border);
+  margin: 0 4px;
+}
+
+.directions-action-btn {
+  color: var(--g-blue);
+}
+
+.directions-action-btn:hover {
+  background-color: var(--g-blue-light);
+  color: var(--g-blue-hover);
+}
+
+/* Autocomplete Dropdown */
+.autocomplete-dropdown {
+  position: absolute;
+  top: 54px;
+  left: 0;
+  width: 100%;
+  background: var(--g-surface);
+  border-radius: 12px;
+  box-shadow: var(--g-shadow-elevation-3);
+  overflow: hidden;
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--g-border-light);
+}
+
+.suggestions-list {
+  list-style: none;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  border-bottom: 1px solid var(--g-border-light);
+  font-size: 14px;
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-item:hover, .suggestion-item.active {
+  background-color: var(--g-bg);
+}
+
+.suggestion-icon {
+  margin-right: 12px;
+  color: var(--g-text-tertiary);
+  font-size: 14px;
+  width: 18px;
+  text-align: center;
+}
+
+.suggestion-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-name {
+  font-weight: 500;
+  color: var(--g-text);
+}
+
+.suggestion-sub {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   3. LEFT SIDE COLLAPSIBLE PANEL (Google Maps Drawer)
+   -------------------------------------------------------------------------- */
+.side-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  bottom: 12px;
+  width: 410px;
+  max-width: calc(100vw - 24px);
+  background: var(--g-surface);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-elevation-3);
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  animation: slidePanelIn 0.25s cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes slidePanelIn {
+  from {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--g-border-light);
+  background: var(--g-surface);
+}
+
+.panel-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-shield {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--g-blue);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--g-text);
+  line-height: 1.1;
+}
+
+.brand-tag {
+  font-size: 11px;
+  color: var(--g-text-secondary);
+  display: block;
+}
+
+.panel-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: var(--g-text-secondary);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.panel-close-btn:hover {
+  background: var(--g-bg);
+  color: var(--g-text);
+}
+
+/* Tabs Navigation Pills */
+.panel-tabs {
+  display: flex;
+  padding: 8px 12px;
+  background: var(--g-bg);
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--g-border-light);
+}
+
+.panel-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--g-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.tab-btn:hover {
+  background: rgba(60, 64, 67, 0.06);
+  color: var(--g-text);
+}
+
+.tab-btn.active {
+  background: var(--g-surface);
+  color: var(--g-blue);
+  border-color: var(--g-border);
+  box-shadow: 0 1px 2px rgba(60,64,67,0.1);
+  font-weight: 600;
+}
+
+/* Panel Scrollable Content Body */
+.panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   4. DIRECTIONS & ROUTE FINDER CONTROLS
+   -------------------------------------------------------------------------- */
+.directions-inputs-block {
+  background: var(--g-surface);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-card);
+  padding: 14px;
+  box-shadow: var(--g-shadow-elevation-1);
+  margin-bottom: 14px;
+}
+
+.waypoints-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+
+.waypoint-group {
+  position: relative;
+  width: 100%;
+}
+
+.waypoint-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.waypoint-pin {
+  width: 20px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.start-pin {
+  color: var(--g-blue);
+}
+
+.end-pin {
+  color: #ea4335;
+}
+
+.waypoint-input-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: var(--g-bg);
+  border: 1px solid var(--g-border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+  position: relative;
+}
+
+.waypoint-input-box:focus-within {
+  border-color: var(--g-blue);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--g-blue);
+}
+
+.waypoint-input-box input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--g-text);
+  padding: 4px 2px;
+  min-width: 0;
+}
+
+.clear-waypoint-btn {
+  background: transparent;
+  border: none;
+  color: var(--g-text-tertiary);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.clear-waypoint-btn:hover {
+  background: #e8eaed;
+  color: var(--g-text);
+}
+
+.pick-map-btn {
+  background: transparent;
+  border: none;
+  color: var(--g-text-tertiary);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 4px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  transition: color 0.15s, background 0.15s;
+  flex-shrink: 0;
+}
+
+.pick-map-btn:hover {
+  color: var(--g-blue);
+  background: #e8eaed;
+}
+
+/* Waypoint Autocomplete Dropdowns */
+.waypoint-autocomplete-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 28px;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid var(--g-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(60,64,67,0.18);
+  margin-top: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+  z-index: 1060;
+}
+
+.waypoint-suggestions-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+
+.waypoint-sugg-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f3f4;
+  transition: background 0.15s ease;
+}
+
+.waypoint-sugg-item:last-child {
+  border-bottom: none;
+}
+
+.waypoint-sugg-item:hover,
+.waypoint-sugg-item.highlighted {
+  background: #f8f9fa;
+}
+
+.waypoint-sugg-icon {
+  font-size: 13px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.waypoint-sugg-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.waypoint-sugg-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.waypoint-sugg-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--g-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.waypoint-sugg-sub {
+  font-size: 11px;
+  color: var(--g-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.waypoint-sugg-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.waypoint-sugg-badge.in-chamoli {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.waypoint-sugg-badge.outside-chamoli {
+  background: #fce8e6;
+  color: #c5221f;
+}
+
+.waypoint-connector {
+  display: flex;
+  align-items: center;
+  padding-left: 9px;
+  height: 18px;
+  position: relative;
+}
+
+.connector-line {
+  width: 2px;
+  height: 100%;
+  border-left: 2px dotted #9aa0a6;
+}
+
+.swap-locations-btn {
+  position: absolute;
+  right: 6px;
+  top: -3px;
+  background: var(--g-surface);
+  border: 1px solid var(--g-border);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--g-text-secondary);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(60,64,67,0.15);
+  transition: background 0.15s ease, transform 0.2s ease;
+}
+
+.swap-locations-btn:hover {
+  background: var(--g-bg);
+  color: var(--g-blue);
+  transform: rotate(180deg);
+}
+
+/* Sensitivity slider */
+.risk-sensitivity-control {
+  margin: 14px 0 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-border-light);
+}
+
+.sensitivity-label-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--g-text-secondary);
+  margin-bottom: 6px;
+}
+
+.sensitivity-tip {
+  font-size: 11px;
+  color: var(--g-text-tertiary);
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--g-blue);
+  cursor: pointer;
+}
+
+/* Action Buttons */
+.directions-actions-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.primary-btn {
+  flex: 1;
+  background: var(--g-blue);
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(60,64,67,0.3);
+}
+
+.primary-btn:hover {
+  background-color: var(--g-blue-hover);
+  box-shadow: 0 1px 3px 1px rgba(60,64,67,0.2);
+}
+
+.secondary-btn {
+  background: var(--g-surface);
+  color: var(--g-text-secondary);
+  border: 1px solid var(--g-border);
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.secondary-btn:hover {
+  background: var(--g-bg);
+  color: var(--g-text);
+}
+
+.map-pick-indicator {
+  margin-top: 10px;
+  background: var(--g-blue-light);
+  color: var(--g-blue-hover);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cancel-pick-btn {
+  background: transparent;
+  border: none;
+  color: var(--g-blue-hover);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+/* --------------------------------------------------------------------------
+   5. ROUTE ALTERNATIVES (Google Maps inspired cards)
+   -------------------------------------------------------------------------- */
+.route-results-container {
+  margin-top: 12px;
+}
+
+.route-disclaimer-pill {
+  background: #fef7e0;
+  border: 1px solid #f9ab00;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: #7a4f01;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
+.route-disclaimer-pill i {
+  color: #b06000;
+  font-size: 13px;
+  margin-top: 1px;
+}
+
+.section-micro-heading {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--g-text-secondary);
+  margin-bottom: 10px;
+}
+
+.route-card {
+  background: var(--g-surface);
+  border: 1px solid var(--g-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.15s ease;
+}
+
+.route-card:hover {
+  border-color: #bdc1c6;
+  box-shadow: 0 1px 4px rgba(60,64,67,0.15);
+}
+
+.route-card.active-route {
+  border: 2px solid var(--g-blue);
+  background: #f8fbff;
+  box-shadow: 0 2px 6px rgba(26,115,232,0.15);
+}
+
+.route-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.route-badge {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.shortest-badge {
+  color: #1a73e8;
+}
+
+.safest-badge {
+  color: #137333;
+}
+
+.route-color-stripe {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.shortest-stripe {
+  background: #1a73e8;
+}
+
+.safest-stripe {
+  background: #1e8e3e;
+}
+
+.safest-stripe.alternative-stripe {
+  background: #5f6368;
+}
+
+.single-corridor-card {
+  background: #f8f9fa;
+  border: 1px solid var(--g-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.corridor-note-header {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--g-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.corridor-note-header i {
+  color: #5f6368;
+}
+
+.corridor-note-body {
+  font-size: 11.5px;
+  color: var(--g-text-secondary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.route-metric-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 6px;
+}
+
+.metric-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--g-text);
+}
+
+.metric-sub {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+  display: block;
+}
+
+.align-right {
+  text-align: right;
+}
+
+.risk-badge-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--g-text-secondary);
+}
+
+.route-desc {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+  line-height: 1.4;
+}
+
+.route-recommendation-note {
+  font-size: 12px;
+  color: #137333;
+  background: #e6f4ea;
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Route segments breakdown */
+.route-segments-breakdown {
+  margin-top: 14px;
+  background: var(--g-surface);
+  border: 1px solid var(--g-border-light);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.breakdown-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-secondary);
+  margin-bottom: 8px;
+}
+
+.segments-list {
+  list-style: none;
+}
+
+.segment-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--g-border-light);
+  font-size: 12px;
+}
+
+.segment-item:last-child {
+  border-bottom: none;
+}
+
+/* --------------------------------------------------------------------------
+   6. GIS MAP LAYERS & LEGEND STYLES
+   -------------------------------------------------------------------------- */
+.layer-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--g-text-secondary);
+  margin-bottom: 10px;
+}
+
+.layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.layer-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--g-bg);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.layer-item:hover {
+  background: #eceff1;
+}
+
+.layer-item input[type="checkbox"] {
+  accent-color: var(--g-blue);
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.layer-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.layer-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--g-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layer-desc {
+  font-size: 11px;
+  color: var(--g-text-secondary);
+}
+
+.gmaps-legend-card {
+  background: var(--g-bg);
+  border: 1px solid var(--g-border-light);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.legend-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-secondary);
+  margin-bottom: 8px;
+}
+
+.legend-scales {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scale-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--g-text);
+}
+
+.scale-box {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   7. ANALYTICS & STATS COUNTER
+   -------------------------------------------------------------------------- */
+.stats-subtext {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+  margin-bottom: 12px;
+}
+
+.stats-counter-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.counter-card {
+  background: var(--g-bg);
+  border: 1px solid var(--g-border-light);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.counter-num {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--g-blue);
+  display: block;
+}
+
+.counter-title {
+  font-size: 11px;
+  color: var(--g-text-secondary);
+}
+
+.dataset-file-health-card {
+  background: var(--g-surface);
+  border: 1px solid var(--g-border-light);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.dataset-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-secondary);
+  margin-bottom: 8px;
+}
+
+.file-health-list {
+  list-style: none;
+  font-size: 12px;
+}
+
+.file-health-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--g-border-light);
+}
+
+.file-health-list li:last-child {
+  border-bottom: none;
+}
+
+.risk-distribution-box {
+  background: var(--g-surface);
+  border: 1px solid var(--g-border-light);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.distribution-bars-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.dist-bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--g-bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dist-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+}
+
+/* --------------------------------------------------------------------------
+   8. RISK GUIDE & METHODOLOGY
+   -------------------------------------------------------------------------- */
+.guide-scrollable-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-card {
+  background: var(--g-bg);
+  border: 1px solid var(--g-border-light);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.guide-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guide-body {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+  line-height: 1.5;
+}
+
+.code-formula {
+  background: #202124;
+  color: #8ab4f8;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 11px;
+  margin: 6px 0;
+  overflow-x: auto;
+}
+
+/* --------------------------------------------------------------------------
+   9. SAVED PLACES & SEARCH HISTORY
+   -------------------------------------------------------------------------- */
+.saved-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.saved-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text-secondary);
+}
+
+.text-link-btn {
+  background: transparent;
+  border: none;
+  color: var(--g-blue);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.saved-items-list, .recent-searches-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saved-item, .recent-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--g-bg);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.saved-item:hover, .recent-item:hover {
+  background: var(--g-blue-light);
+}
+
+.empty-state {
+  font-size: 12px;
+  color: var(--g-text-tertiary);
+  padding: 10px;
+  text-align: center;
+  font-style: italic;
+}
+
+/* --------------------------------------------------------------------------
+   10. FLOATING MAP CONTROLS (Right Side)
+   -------------------------------------------------------------------------- */
+.gmaps-floating-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 24px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.floating-btn-group {
+  background: var(--g-surface);
+  border-radius: var(--g-radius-sm);
+  box-shadow: var(--g-shadow-elevation-1);
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.gmaps-fab {
+  width: 40px;
+  height: 40px;
+  background: var(--g-surface);
+  border: none;
+  border-radius: var(--g-radius-sm);
+  box-shadow: var(--g-shadow-elevation-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--g-text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.floating-btn-group .gmaps-fab {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.fab-divider {
+  height: 1px;
+  background: var(--g-border-light);
+}
+
+.gmaps-fab:hover {
+  background: var(--g-bg);
+  color: var(--g-text);
+}
+
+/* Bottom Floating Demo Data Warning Badge */
+.demo-data-floating-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(254, 247, 224, 0.95);
+  border: 1px solid #f9ab00;
+  border-radius: var(--g-radius-pill);
+  padding: 4px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7a4f01;
+  box-shadow: var(--g-shadow-elevation-1);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   11. PLACE DETAIL FLOATING CARD (Google Maps Place Sheet)
+   -------------------------------------------------------------------------- */
+.place-detail-card {
+  position: absolute;
+  bottom: 24px;
+  left: 434px;
+  width: 360px;
+  max-width: calc(100vw - 448px);
+  background: var(--g-surface);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-elevation-3);
+  padding: 16px;
+  z-index: 1000;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  animation: cardPopIn 0.2s cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes cardPopIn {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.card-dismiss-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: var(--g-text-tertiary);
+  cursor: pointer;
+  padding: 4px;
+  font-size: 14px;
+}
+
+.card-dismiss-btn:hover {
+  color: var(--g-text);
+}
+
+.place-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.place-icon-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--g-blue-light);
+  color: var(--g-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.place-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--g-text);
+  line-height: 1.2;
+}
+
+.place-category {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+}
+
+.place-metrics-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.metric-chip {
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--g-bg);
+  border: 1px solid var(--g-border-light);
+  color: var(--g-text-secondary);
+}
+
+.place-description-text {
+  font-size: 12px;
+  color: var(--g-text-secondary);
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.place-actions-footer {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-detail-action {
+  flex: 1;
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+}
+
+.btn-detail-action.primary {
+  background: var(--g-blue);
+  color: #fff;
+}
+
+.btn-detail-action.primary:hover {
+  background: var(--g-blue-hover);
+}
+
+.btn-detail-action.secondary {
+  background: var(--g-surface);
+  color: var(--g-text);
+  border-color: var(--g-border);
+}
+
+.btn-detail-action.secondary:hover {
+  background: var(--g-bg);
+}
+
+/* --------------------------------------------------------------------------
+   12. USER ACCOUNT & AUTH MODAL
+   -------------------------------------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+.modal-card {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  background: var(--g-surface);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-elevation-3);
+  padding: 24px;
+  position: relative;
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: var(--g-text-secondary);
+  cursor: pointer;
+}
+
+.modal-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--g-border);
+  margin-bottom: 18px;
+}
+
+.modal-tab-btn {
+  flex: 1;
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--g-text-secondary);
+  cursor: pointer;
+}
+
+.modal-tab-btn.active {
+  color: var(--g-blue);
+  border-bottom-color: var(--g-blue);
+  font-weight: 600;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--g-text-secondary);
+}
+
+.form-field input {
+  padding: 8px 10px;
+  border: 1px solid var(--g-border);
+  border-radius: 6px;
+  font-size: 13.5px;
+  outline: none;
+  font-family: inherit;
+}
+
+.form-field input:focus {
+  border-color: var(--g-blue);
+}
+
+.modal-submit-btn {
+  background: var(--g-blue);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 6px;
+}
+
+.modal-submit-btn:hover {
+  background: var(--g-blue-hover);
+}
+
+.auth-helper-note {
+  font-size: 11px;
+  color: var(--g-text-tertiary);
+  line-height: 1.4;
+  margin-top: 8px;
+}
+
+.form-feedback {
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.error-text {
+  background: #fce8e6;
+  color: #c5221f;
+}
+
+/* Authenticated profile view */
+.auth-profile-view {
+  text-align: center;
+  padding: 10px 0;
+}
+
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--g-blue-light);
+  color: var(--g-blue);
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+}
+
+.profile-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.profile-email {
+  font-size: 13px;
+  color: var(--g-text-secondary);
+  margin-bottom: 16px;
+}
+
+.profile-stats-row {
+  display: flex;
+  justify-content: space-around;
+  padding: 12px;
+  background: var(--g-bg);
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+
+.logout-btn {
+  background: transparent;
+  border: 1px solid #d93025;
+  color: #d93025;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logout-btn:hover {
+  background: #fce8e6;
+}
+
+/* --------------------------------------------------------------------------
+   13. LEAFLET CUSTOM POPUPS & MARKERS
+   -------------------------------------------------------------------------- */
+.gmaps-popup .leaflet-popup-content-wrapper {
+  border-radius: 8px;
+  box-shadow: var(--g-shadow-elevation-3);
+  padding: 0;
+  overflow: hidden;
+}
+
+.gmaps-popup .leaflet-popup-content {
+  margin: 0;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.popup-inner {
+  padding: 12px 14px;
+  min-width: 220px;
+}
+
+.popup-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--g-text);
+}
+
+.popup-subtitle {
+  font-size: 11px;
+  color: var(--g-text-secondary);
+  margin-bottom: 8px;
+}
+
+.popup-meta-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.popup-risk-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* Helpers */
+.hidden {
+  display: none !important;
+}
+
+.mt-4 {
+  margin-top: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   14. ON-MAP RISK LEGEND & INTERACTIVE POPUPS (GIS Integration)
+   -------------------------------------------------------------------------- */
+
+/* Leaflet Layer Control Styling */
+.leaflet-top.leaflet-right .leaflet-control-layers {
+  border-radius: var(--g-radius-sm);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: var(--g-shadow-elevation-2);
+  background: var(--g-surface);
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--g-text);
+  margin-top: 16px;
+  margin-right: 16px;
+}
+
+.leaflet-control-layers-toggle {
+  width: 38px;
+  height: 38px;
+}
+
+.leaflet-control-layers-expanded {
+  padding: 10px 14px;
+}
+
+.leaflet-control-layers-overlays label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.leaflet-control-layers-overlays label:last-child {
+  margin-bottom: 0;
+}
+
+/* Floating Risk Legend Box (Bottom Right of Map) */
+.leaflet-risk-legend-box {
+  background: var(--g-surface);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-elevation-2);
+  width: 200px;
+  margin-bottom: 24px;
+  margin-right: 16px;
+  overflow: hidden;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.legend-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-bottom: 1px solid var(--g-border-light);
+  cursor: pointer;
+}
+
+.legend-header-bar:hover {
+  background: #f1f3f4;
+}
+
+.legend-header-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-text);
+  display: flex;
+  align-items: center;
+}
+
+.legend-chevron {
+  font-size: 11px;
+  color: var(--g-text-tertiary);
+  transition: transform 0.2s ease;
+}
+
+.legend-chevron.collapsed {
+  transform: rotate(-90deg);
+}
+
+.legend-body-content {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.legend-body-content.collapsed {
+  display: none;
+}
+
+.legend-tier-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--g-text);
+}
+
+.tier-color-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.tier-label {
+  font-weight: 500;
+}
+
+.legend-subnote {
+  font-size: 10px;
+  color: var(--g-text-tertiary);
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--g-border-light);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Feature Popups on Click */
+.leaflet-popup-content-wrapper {
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-elevation-3);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.leaflet-popup-content {
+  margin: 0;
+  line-height: 1.4;
+  font-family: inherit;
+}
+
+.safe-yatra-feature-popup {
+  padding: 12px 14px;
+  font-family: inherit;
+  color: var(--g-text);
+}
+
+.popup-header-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.popup-type-icon {
+  font-size: 16px;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.popup-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.popup-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--g-text);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popup-sub {
+  font-size: 11px;
+  color: var(--g-text-secondary);
+  text-transform: capitalize;
+}
+
+.popup-risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 8px;
+}
+
+.popup-risk-badge.pending {
+  background: #f1f3f4;
+  color: #5f6368;
+  border: 1px solid #dadce0;
+}
+
+.popup-meta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.popup-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popup-meta-label {
+  color: var(--g-text-secondary);
+  font-weight: 500;
+}
+
+.popup-meta-val {
+  color: var(--g-text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.popup-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.popup-chip {
+  padding: 2px 6px;
+  background: #e8f0fe;
+  color: #1a73e8;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.popup-coord-row {
+  font-size: 10.5px;
+  color: var(--g-text-tertiary);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.popup-actions-row {
+  display: flex;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--g-border-light);
+}
+
+.popup-action-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--g-border);
+  background: var(--g-surface);
+  color: var(--g-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.popup-action-btn:hover {
+  background: #f1f3f4;
+  border-color: #bdc1c6;
+}
+
+/* --------------------------------------------------------------------------
+   15. RESPONSIVE DESIGN (Mobile view)
+   -------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  .gmaps-search-container {
+    width: calc(100vw - 20px);
+    top: 10px;
+    left: 10px;
+  }
+
+  .side-panel {
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: 0;
+  }
+
+  .place-detail-card {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-width: none;
+  }
+
+  .demo-data-floating-pill {
+    display: none; /* Hide on small screens to save space */
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "type": "FeatureCollection",
+  "name": "chamoli_accident_risk_template",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [79.4312, 30.4024]
+      },
+      "properties": {
+        "id": "ACC_CHAM_001",
+        "name": "Chamoli-Gopeshwar Ghat Bend (Km 12)",
+        "location": "Gopeshwar Link Ghat",
+        "road_name": "Gopeshwar-Chamoli Road",
+        "severity": "Grievous / High",
+        "risk_score": 72,
+        "accident_count": 5,
+        "fatalities": 2,
+        "factor": "Sharp Blind Hairpin Curve / Inadequate Parapet",
+        "speed_limit_kmh": 20,
+        "police_station": "Gopeshwar PS",
+        "survey_date": "2024-04-20"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [79.2215, 30.2589]
+      },
+      "properties": {
+        "id": "ACC_CHAM_002",
+        "name": "Karnaprayag Confluence Bridge Approach",
+        "location": "Alaknanda-Pindar Confluence",
+        "road_name": "NH-7 / NH-109 Junction",
+        "severity": "Moderate",
+        "risk_score": 54,
+        "accident_count": 3,
+        "fatalities": 0,
+        "factor": "Narrow Bridge Approach & High Traffic Congestion",
+        "speed_limit_kmh": 30,
+        "police_station": "Karnaprayag PS",
+        "survey_date": "2024-04-22"
+      }
+    }
+  ]
+}

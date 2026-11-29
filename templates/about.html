@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Safe Yatra – Chamoli District Road Safety & Navigation</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Google Sans', 'Roboto', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f8f9fa;
+      color: #202124;
+      line-height: 1.6;
+    }
+    .header {
+      background: #ffffff;
+      border-bottom: 1px solid #dadce0;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #202124;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .brand-icon {
+      background: #1a73e8;
+      color: white;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .back-btn {
+      color: #1a73e8;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    .card {
+      background: white;
+      border: 1px solid #dadce0;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(60,64,67,0.15);
+    }
+    h2 {
+      font-size: 20px;
+      margin-top: 0;
+      color: #1a73e8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    code {
+      background: #e8f0fe;
+      color: #174ea6;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <a href="/" class="brand">
+      <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+      <span>Safe Yatra</span>
+    </a>
+    <a href="/" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back to Navigation Map</a>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h2><i class="fa-solid fa-mountain"></i> Study Area: Chamoli District, Uttarakhand</h2>
+      <p>
+        <strong>Safe Yatra</strong> is a GIS-based road safety and navigation decision-support system designed specifically for <strong>Chamoli District, Uttarakhand, India</strong>. The district is located in the Higher Himalayan region, encompassing high-relief mountainous topography, the Alaknanda and Dhauliganga river valleys, and vital transit lifelines such as <strong>National Highway 7 (NH-7)</strong> and <strong>NH-107A</strong>.
+      </p>
+      <p>
+        Chamoli serves as the gateway to the sacred shrine of <strong>Badrinath Dham</strong>, the winter sports center of <strong>Auli</strong>, the <strong>Valley of Flowers National Park</strong> (UNESCO World Heritage Site), and <strong>Hemkund Sahib</strong>. Millions of pilgrims and tourists travel these steep mountain corridors annually, frequently exposed to intense monsoonal landslides, rockfalls, and difficult driving gradients.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2><i class="fa-solid fa-calculator"></i> Real Road Network & Routing Engine</h2>
+      <p>
+        Unlike conceptual mockups, Safe Yatra uses authentic geographical network data:
+      </p>
+      <ul>
+        <li><strong>Administrative Boundary:</strong> Authoritative polygon from OpenStreetMap (OSM Relation ID: 374815).</li>
+        <li><strong>Road Network:</strong> 1,226 verified OSM highway ways across Chamoli district.</li>
+        <li><strong>Topological Graph:</strong> Built via <code>NetworkX</code> with 78,600+ road nodes and sub-millisecond snapping using <code>scipy.spatial.KDTree</code>.</li>
+        <li><strong>Dijkstra Algorithm:</strong> Calculates true road distances and paths along real road geometries.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2><i class="fa-solid fa-shield-halved"></i> Data Integrity Policy</h2>
+      <p>
+        Safe Yatra strictly adheres to data integrity principles:
+      </p>
+      <ul>
+        <li>Coordinates and geometries are sourced from verified OpenStreetMap and official administrative records.</li>
+        <li>Locations outside Chamoli District are identified through rigorous point-in-polygon validation via <code>Shapely</code>.</li>
+        <li>Where specific hazard survey records (landslides, accident blackspots) are awaiting team survey submission, the platform displays an explicit status rather than presenting synthetic records as factual.</li>
+      </ul>
+    </div>
+  </main>
+</body>
+</html>

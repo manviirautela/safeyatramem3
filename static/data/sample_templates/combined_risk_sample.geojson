@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "name": "chamoli_combined_risk_template",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [79.5637, 30.5562],
+          [79.5661, 30.5584],
+          [79.5685, 30.5610],
+          [79.5702, 30.5650]
+        ]
+      },
+      "properties": {
+        "id": "COMB_CHAM_001",
+        "road_name": "NH-7 Helang-Joshimath High Risk Sector",
+        "corridor": "NH-7 (Badrinath Highway)",
+        "road_type": "trunk",
+        "risk_score": 82,
+        "risk_category": "Very High",
+        "factors": "Steep Slope (38°) + Active Landslide Zone + Heavy Rainfall Exposure",
+        "weights": {
+          "landslide_susceptibility": 0.40,
+          "slope_steepness": 0.25,
+          "accident_history": 0.20,
+          "road_width_curvature": 0.15
+        },
+        "methodology": "AHP Multi-Criteria Spatial Weighted Overlay",
+        "model_version": "v1.2",
+        "survey_date": "2024-07-01"
+      }
+    }
+  ]
+}

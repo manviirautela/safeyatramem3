@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Safe Yatra – Chamoli District Road Safety & Navigation System</title>
+  <meta name="description" content="GIS-based road safety and risk-aware navigation system for Chamoli district, Uttarakhand, India." />
+
+  <!-- Google Fonts: Google Sans / Roboto / Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet 1.9.4 CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- Safe Yatra Custom Design -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- Fullscreen Interactive Map Canvas -->
+  <div id="map" class="map-canvas" aria-label="Interactive Chamoli Road Risk Map"></div>
+
+  <!-- Top Floating Search Bar (Google Maps style) -->
+  <header class="gmaps-search-container" id="searchContainer">
+    <div class="search-box-card">
+      <button class="icon-btn" id="btnToggleSidePanel" title="Main Menu / Panels" aria-label="Open Navigation Menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+
+      <div class="search-input-wrapper">
+        <input 
+          type="text" 
+          id="mainSearchInput" 
+          class="search-input" 
+          placeholder="Search Chamoli places (e.g. Gopeshwar, Joshimath, Badrinath)..." 
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="clear-search-btn hidden" id="btnClearSearch" title="Clear search">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <button class="icon-btn search-submit-btn" id="btnTriggerSearch" title="Search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </button>
+
+      <div class="search-divider"></div>
+
+      <button class="icon-btn directions-action-btn" id="btnOpenDirections" title="Directions / Route Finder">
+        <i class="fa-solid fa-diamond-turn-right"></i>
+      </button>
+
+      <button class="icon-btn account-action-btn" id="btnOpenAccountModal" title="Account / Profile">
+        <i class="fa-regular fa-circle-user"></i>
+      </button>
+    </div>
+
+    <!-- Autocomplete dropdown suggestions -->
+    <div class="autocomplete-dropdown hidden" id="autocompleteDropdown">
+      <ul class="suggestions-list" id="suggestionsList"></ul>
+    </div>
+  </header>
+
+  <!-- Left Side Floating Collapsible Panel (Google Maps Drawer) -->
+  <aside class="side-panel hidden" id="sidePanel" aria-label="Navigation & Directions Drawer">
+    <!-- Panel Header with tab pills -->
+    <div class="panel-header">
+      <div class="panel-brand">
+        <div class="brand-shield"><i class="fa-solid fa-shield-halved"></i></div>
+        <div>
+          <h1 class="brand-name">Safe Yatra</h1>
+          <span class="brand-tag">Chamoli District Navigation</span>
+        </div>
+      </div>
+      <button class="panel-close-btn" id="btnCloseSidePanel" title="Close Panel">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Quick Navigation Category Pills -->
+    <nav class="panel-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="tab-directions" id="tabBtnDirections">
+        <i class="fa-solid fa-route"></i> Directions
+      </button>
+      <button class="tab-btn" data-tab="tab-layers" id="tabBtnLayers">
+        <i class="fa-solid fa-layer-group"></i> Layers
+      </button>
+      <button class="tab-btn" data-tab="tab-overview" id="tabBtnOverview">
+        <i class="fa-solid fa-chart-pie"></i> Analytics
+      </button>
+      <button class="tab-btn" data-tab="tab-info" id="tabBtnInfo">
+        <i class="fa-solid fa-circle-info"></i> Risk Guide
+      </button>
+      <button class="tab-btn" data-tab="tab-saved" id="tabBtnSaved">
+        <i class="fa-solid fa-bookmark"></i> Saved
+      </button>
+    </nav>
+
+    <!-- TAB 1: DIRECTIONS & ROUTE FINDER (CORE FEATURE) -->
+    <div class="panel-content tab-pane active" id="tab-directions">
+      <div class="directions-inputs-block">
+        <div class="waypoints-container">
+          <div class="waypoint-group">
+            <div class="waypoint-row">
+              <div class="waypoint-pin start-pin"><i class="fa-solid fa-circle-dot"></i></div>
+              <div class="waypoint-input-box">
+                <input type="text" id="routeSourceInput" placeholder="Search place, town or click on map..." autocomplete="off" />
+                <button class="clear-waypoint-btn hidden" id="btnClearSource" title="Clear start point">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <button class="pick-map-btn" id="btnPickSourceOnMap" title="Click on map to set Start">
+                  <i class="fa-solid fa-crosshairs"></i>
+                </button>
+              </div>
+            </div>
+            <!-- Source Autocomplete Dropdown -->
+            <div class="waypoint-autocomplete-dropdown hidden" id="sourceAutocompleteDropdown">
+              <ul class="waypoint-suggestions-list" id="sourceSuggestionsList"></ul>
+            </div>
+          </div>
+
+          <div class="waypoint-connector">
+            <div class="connector-line"></div>
+            <button class="swap-locations-btn" id="btnSwapLocations" title="Reverse starting point and destination">
+              <i class="fa-solid fa-arrow-down-up-across-line"></i>
+            </button>
+          </div>
+
+          <div class="waypoint-group">
+            <div class="waypoint-row">
+              <div class="waypoint-pin end-pin"><i class="fa-solid fa-location-dot"></i></div>
+              <div class="waypoint-input-box">
+                <input type="text" id="routeDestInput" placeholder="Search destination or click on map..." autocomplete="off" />
+                <button class="clear-waypoint-btn hidden" id="btnClearDest" title="Clear destination">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <button class="pick-map-btn" id="btnPickDestOnMap" title="Click on map to set Destination">
+                  <i class="fa-solid fa-crosshairs"></i>
+                </button>
+              </div>
+            </div>
+            <!-- Destination Autocomplete Dropdown -->
+            <div class="waypoint-autocomplete-dropdown hidden" id="destAutocompleteDropdown">
+              <ul class="waypoint-suggestions-list" id="destSuggestionsList"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Risk Sensitivity Parameter Slider (Lambda in route_cost = distance * (1 + lambda * risk)) -->
+        <div class="risk-sensitivity-control">
+          <div class="sensitivity-label-row">
+            <span><i class="fa-solid fa-sliders"></i> Risk Weight (λ): <strong id="lambdaValDisplay">0.5</strong></span>
+            <span class="sensitivity-tip" title="Controls how strongly Dijkstra avoids risky road segments">Higher = Avoid hazard</span>
+          </div>
+          <input type="range" id="routeLambdaSlider" min="0.1" max="1.5" step="0.1" value="0.5" />
+        </div>
+
+        <div class="directions-actions-row">
+          <button class="primary-btn btn-find-routes" id="btnCalculateRoutes">
+            <i class="fa-solid fa-route"></i> Calculate Route
+          </button>
+          <button class="secondary-btn btn-clear-route" id="btnClearRoute">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+
+        <!-- Picking hint banner -->
+        <div class="map-pick-indicator hidden" id="mapPickIndicator">
+          <i class="fa-solid fa-hand-pointer"></i>
+          <span id="mapPickInstructionText">Click anywhere on the map to set location</span>
+          <button id="btnCancelMapPick" class="cancel-pick-btn">Cancel</button>
+        </div>
+
+        <!-- Boundary warning banner -->
+        <div class="boundary-warning-banner hidden" id="boundaryWarningBanner">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span id="boundaryWarningText"></span>
+        </div>
+      </div>
+
+      <!-- Route Alternatives Comparison Container -->
+      <div class="route-results-container hidden" id="routeResultsContainer">
+        <div class="route-disclaimer-pill">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Mountain road routes follow verified OpenStreetMap alignments. Lower-risk routes are not guaranteed to be free of hazard.</span>
+        </div>
+
+        <h3 class="section-micro-heading">Route Alternatives</h3>
+
+        <!-- Card: Route 1 - Primary Highway Route -->
+        <div class="route-card shortest-route-card active-route" id="cardRouteShortest" data-route-type="shortest">
+          <div class="route-card-header">
+            <div class="route-badge shortest-badge" id="resShortestTitle">Route 1 · Primary Road Corridor</div>
+            <span class="route-color-stripe shortest-stripe" title="Rendered in solid prominent blue"></span>
+          </div>
+          <div class="route-metric-row">
+            <div class="metric-group">
+              <span class="metric-val" id="resShortestDist">-- km</span>
+              <span class="metric-sub" id="resShortestConnectivity" style="color:#137333;font-weight:600;"><i class="fa-solid fa-check"></i> Connected on OSM</span>
+            </div>
+            <div class="metric-group align-right">
+              <span class="risk-badge-pill" id="resShortestRiskPill" style="background:#ea8600;">Survey Pending</span>
+              <span class="metric-sub" id="resShortestSnapText">Snapped to Road</span>
+            </div>
+          </div>
+          <p class="route-desc" id="resShortestDesc">Calculated along real OpenStreetMap highway geometry in Chamoli District.</p>
+        </div>
+
+        <!-- Card: Route 2 - Alternative Route (Shown only when genuine alternative corridor exists) -->
+        <div class="route-card safest-route-card hidden" id="cardRouteSafest" data-route-type="alternative">
+          <div class="route-card-header">
+            <div class="route-badge safest-badge" id="resSafestTitle" style="color:#5f6368;">
+              <i class="fa-solid fa-code-fork"></i> Route 2 · Alternative Route
+            </div>
+            <span class="route-color-stripe safest-stripe alternative-stripe" title="Rendered in dashed slate grey"></span>
+          </div>
+          <div class="route-metric-row">
+            <div class="metric-group">
+              <span class="metric-val" id="resSafestDist">-- km</span>
+              <span class="metric-sub" id="resSafestConnectivity" style="color:#137333;font-weight:600;"><i class="fa-solid fa-check"></i> Connected on OSM</span>
+            </div>
+            <div class="metric-group align-right">
+              <span class="risk-badge-pill" id="resSafestRiskPill" style="background:#ea8600;">Survey Pending</span>
+              <span class="metric-sub" id="resSafestSnapText">Snapped to Road</span>
+            </div>
+          </div>
+          <p class="route-desc" id="resSafestDesc">Alternative secondary road alignment.</p>
+        </div>
+
+        <!-- Single Corridor Info Note (Shown when route is the only mountain corridor) -->
+        <div class="single-corridor-card hidden" id="cardSingleCorridorNote">
+          <div class="corridor-note-header">
+            <i class="fa-solid fa-mountain"></i>
+            <span>Single Connected Mountain Corridor</span>
+          </div>
+          <p class="corridor-note-body" id="corridorNoteText">
+            This mountain section has a single primary road corridor. No viable secondary road alternative exists in this valley terrain.
+          </p>
+        </div>
+
+        <!-- Segment Inspection breakdown -->
+        <div class="route-segments-breakdown" id="routeSegmentsBreakdown">
+          <h4 class="breakdown-title"><i class="fa-solid fa-road"></i> Traversed Road Corridors</h4>
+          <ul class="segments-list" id="segmentsList"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: GIS MAP LAYERS & LEGEND -->
+    <div class="panel-content tab-pane hidden" id="tab-layers">
+      <div class="layer-section-title">Chamoli District GIS Layers</div>
+      <div class="layers-list">
+        <label class="layer-item">
+          <input type="checkbox" id="chkLayerBoundary" checked />
+          <span class="layer-checkbox-custom"></span>
+          <div class="layer-meta">
+            <span class="layer-name"><i class="fa-solid fa-draw-polygon" style="color: #673ab7;"></i> Chamoli District Boundary</span>
+            <span class="layer-desc">Authoritative OpenStreetMap Relation 374815</span>
+          </div>
+        </label>
+
+        <label class="layer-item">
+          <input type="checkbox" id="chkLayerRoads" checked />
+          <span class="layer-checkbox-custom"></span>
+          <div class="layer-meta">
+            <span class="layer-name"><i class="fa-solid fa-road" style="color: #1a73e8;"></i> Chamoli Road Network (OSM)</span>
+            <span class="layer-desc">1,226 verified ways (NH-7, NH-107A, NH-109, etc.)</span>
+          </div>
+        </label>
+
+        <label class="layer-item">
+          <input type="checkbox" id="chkLayerLandslides" />
+          <span class="layer-checkbox-custom"></span>
+          <div class="layer-meta">
+            <span class="layer-name"><i class="fa-solid fa-mountain" style="color: #ea8600;"></i> Landslide Susceptibility Points</span>
+            <span class="layer-desc" style="color:#d93025;font-weight:500;">Chamoli risk dataset not available yet</span>
+          </div>
+        </label>
+
+        <label class="layer-item">
+          <input type="checkbox" id="chkLayerAccidents" />
+          <span class="layer-checkbox-custom"></span>
+          <div class="layer-meta">
+            <span class="layer-name"><i class="fa-solid fa-triangle-exclamation" style="color: #b31412;"></i> Accident Blackspots</span>
+            <span class="layer-desc" style="color:#d93025;font-weight:500;">Chamoli risk dataset not available yet</span>
+          </div>
+        </label>
+
+        <label class="layer-item">
+          <input type="checkbox" id="chkLayerCombined" />
+          <span class="layer-checkbox-custom"></span>
+          <div class="layer-meta">
+            <span class="layer-name"><i class="fa-solid fa-chart-line" style="color: #6c3483;"></i> Combined Road Risk Segments</span>
+            <span class="layer-desc" style="color:#d93025;font-weight:500;">Chamoli risk dataset not available yet</span>
+          </div>
+        </label>
+      </div>
+
+      <!-- Risk Legend -->
+      <div class="gmaps-legend-card">
+        <h4 class="legend-card-title"><i class="fa-solid fa-palette"></i> Standard Risk Classification Legend</h4>
+        <div class="legend-scales">
+          <div class="scale-item">
+            <span class="scale-box" style="background:#1b873f;"></span>
+            <span class="scale-name">Very Low (0 – 20)</span>
+          </div>
+          <div class="scale-item">
+            <span class="scale-box" style="background:#57bb8a;"></span>
+            <span class="scale-name">Low (21 – 40)</span>
+          </div>
+          <div class="scale-item">
+            <span class="scale-box" style="background:#f9ab00;"></span>
+            <span class="scale-name">Moderate (41 – 60)</span>
+          </div>
+          <div class="scale-item">
+            <span class="scale-box" style="background:#e37400;"></span>
+            <span class="scale-name">High (61 – 80)</span>
+          </div>
+          <div class="scale-item">
+            <span class="scale-box" style="background:#d93025;"></span>
+            <span class="scale-name">Very High (81 – 100)</span>
+          </div>
+        </div>
+        <p style="font-size:11px;color:#5f6368;margin-top:8px;">
+          <i class="fa-solid fa-circle-info"></i> Hazard color coding activates automatically once verified Chamoli survey datasets are integrated.
+        </p>
+      </div>
+    </div>
+
+    <!-- TAB 3: ANALYTICS & DATASET STATUS -->
+    <div class="panel-content tab-pane hidden" id="tab-overview">
+      <div class="stats-overview-header">
+        <h3 class="section-micro-heading">Chamoli District GIS Coverage</h3>
+        <p class="stats-subtext">Verified datasets and spatial network statistics (real counts only).</p>
+      </div>
+
+      <div class="stats-counter-grid">
+        <div class="counter-card">
+          <span class="counter-num" id="statMappedKm">--</span>
+          <span class="counter-title">Total Mapped Roads</span>
+        </div>
+        <div class="counter-card">
+          <span class="counter-num" id="statRoadSegments">--</span>
+          <span class="counter-title">OSM Road Segments</span>
+        </div>
+        <div class="counter-card">
+          <span class="counter-num" id="statLandslides">Pending</span>
+          <span class="counter-title">Landslide Points</span>
+        </div>
+        <div class="counter-card">
+          <span class="counter-num" id="statAccidents">Pending</span>
+          <span class="counter-title">Accident Records</span>
+        </div>
+      </div>
+
+      <div class="dataset-file-health-card">
+        <h4 class="dataset-card-title"><i class="fa-solid fa-server"></i> Chamoli Dataset Status</h4>
+        <ul class="file-health-list" id="fileHealthList">
+          <li>Checking file availability...</li>
+        </ul>
+      </div>
+
+      <div class="about-notice-box" style="background:#f8f9fa;border:1px solid #dadce0;border-radius:8px;padding:12px;font-size:12px;color:#5f6368;">
+        <strong><i class="fa-solid fa-circle-info" style="color:#1a73e8;"></i> Technical Accuracy Policy:</strong>
+        In accordance with project guidelines, only genuine OpenStreetMap road network geometries and authoritative administrative boundaries are rendered. No fabricated incidents or synthetic risk coordinates are used.
+      </div>
+    </div>
+
+    <!-- TAB 4: RISK INFORMATION & METHODOLOGY -->
+    <div class="panel-content tab-pane hidden" id="tab-info">
+      <div class="guide-scrollable-content">
+        <article class="guide-card">
+          <h3 class="guide-title"><i class="fa-solid fa-mountain" style="color: #ea8600;"></i> Chamoli Landslide Hazard Context</h3>
+          <p class="guide-body">
+            Chamoli district is situated in the Higher Himalayan tectonic zone, cut by the Main Central Thrust (MCT). High precipitation, steep slopes exceeding 40°, and monsoonal flash floods (such as the Alaknanda and Dhauliganga valleys) trigger severe slope failures along key corridors including NH-7 (Badrinath highway).
+          </p>
+        </article>
+
+        <article class="guide-card">
+          <h3 class="guide-title"><i class="fa-solid fa-car-burst" style="color: #d93025;"></i> Mountain Accident Risk Determinants</h3>
+          <p class="guide-body">
+            Accident hazards in Chamoli correlate with narrow mountain roadway widths, blind hairpin turns, deep river gorges, winter snow/black ice at high altitudes (Joshimath, Badrinath, Auli), and dense pilgrimage traffic during Char Dham Yatra season.
+          </p>
+        </article>
+
+        <article class="guide-card">
+          <h3 class="guide-title"><i class="fa-solid fa-calculator" style="color: #1a73e8;"></i> Route Cost Function (Dijkstra)</h3>
+          <p class="guide-body">
+            Safe Yatra calculates edge weights using distance modified by normalized risk score:
+          </p>
+          <div class="code-formula">
+            <code>route_cost = distance × [1 + λ × (normalized_risk / 100)]</code>
+          </div>
+          <p class="guide-body">
+            The parameter <strong>λ (lambda)</strong> can be adjusted in the Directions tab to calibrate risk aversion.
+          </p>
+        </article>
+
+        <article class="guide-card">
+          <h3 class="guide-title"><i class="fa-solid fa-circle-exclamation" style="color: #5f6368;"></i> Platform Limitations</h3>
+          <p class="guide-body">
+            Safe Yatra provides risk-informed probabilistic guidance based on available spatial data. It does not replace real-time emergency closure bulletins from the Border Roads Organisation (BRO), Uttarakhand Police, or USDMA.
+          </p>
+        </article>
+      </div>
+    </div>
+
+    <!-- TAB 5: SAVED PLACES & SEARCH HISTORY -->
+    <div class="panel-content tab-pane hidden" id="tab-saved">
+      <div class="saved-places-wrapper">
+        <div class="saved-header-row">
+          <span class="saved-title">Your Saved Chamoli Locations</span>
+          <button class="text-link-btn" id="btnRefreshSaved">Refresh</button>
+        </div>
+        <ul class="saved-items-list" id="savedPlacesList">
+          <li class="empty-state">No saved places yet. Sign in or save places from search results.</li>
+        </ul>
+
+        <div class="saved-header-row mt-4">
+          <span class="saved-title">Recent Searches</span>
+        </div>
+        <ul class="recent-searches-list" id="recentSearchesList">
+          <li class="empty-state">No search history recorded.</li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Floating Map Controls (Right Side, Google Maps Style) -->
+  <div class="gmaps-floating-controls">
+    <div class="floating-btn-group">
+      <button class="gmaps-fab" id="btnZoomIn" title="Zoom In" aria-label="Zoom In">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+      <div class="fab-divider"></div>
+      <button class="gmaps-fab" id="btnZoomOut" title="Zoom Out" aria-label="Zoom Out">
+        <i class="fa-solid fa-minus"></i>
+      </button>
+    </div>
+
+    <button class="gmaps-fab" id="btnLocateMe" title="Your Location" aria-label="Locate Me">
+      <i class="fa-solid fa-location-crosshairs"></i>
+    </button>
+
+    <button class="gmaps-fab" id="btnResetView" title="Center Chamoli District" aria-label="Reset View">
+      <i class="fa-solid fa-compass"></i>
+    </button>
+  </div>
+
+  <!-- Bottom Floating Data Verification Badge -->
+  <div class="demo-data-floating-pill" id="demoPill">
+    <i class="fa-solid fa-shield-halved" style="color:#1a73e8;"></i>
+    <span>CHAMOLI DISTRICT STUDY AREA · Real OpenStreetMap Highway Network</span>
+  </div>
+
+  <!-- Place Detail Floating Info Card (shown when clicking a feature or selecting search) -->
+  <div class="place-detail-card hidden" id="placeDetailCard">
+    <button class="card-dismiss-btn" id="btnCloseDetailCard"><i class="fa-solid fa-xmark"></i></button>
+    <div class="place-detail-header">
+      <div class="place-icon-badge" id="detailIconBadge"><i class="fa-solid fa-location-dot"></i></div>
+      <div>
+        <h2 class="place-title" id="detailTitle">Chamoli</h2>
+        <span class="place-category" id="detailSubtitle">District Center · Uttarakhand</span>
+      </div>
+    </div>
+    <div class="place-metrics-chips" id="detailChips"></div>
+    <div class="place-description-text" id="detailDescription"></div>
+    <div class="place-actions-footer">
+      <button class="btn-detail-action primary" id="btnDirectionsToHere">
+        <i class="fa-solid fa-diamond-turn-right"></i> Directions
+      </button>
+      <button class="btn-detail-action secondary" id="btnDirectionsFromHere">
+        <i class="fa-solid fa-location-arrow"></i> Set Start
+      </button>
+      <button class="btn-detail-action secondary" id="btnSaveThisPlace">
+        <i class="fa-regular fa-bookmark"></i> Save
+      </button>
+    </div>
+  </div>
+
+  <!-- User Account & Auth Modal Dialog -->
+  <div class="modal-overlay hidden" id="authModalOverlay">
+    <div class="modal-card">
+      <button class="modal-close-btn" id="btnCloseAuthModal"><i class="fa-solid fa-xmark"></i></button>
+      
+      <div id="authGuestView">
+        <div class="modal-tabs">
+          <button class="modal-tab-btn active" id="tabBtnLogin">Sign In</button>
+          <button class="modal-tab-btn" id="tabBtnSignup">Create Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <form class="auth-form" id="loginForm">
+          <div class="form-field">
+            <label for="loginEmail">Email Address</label>
+            <input type="email" id="loginEmail" placeholder="you@example.com" required />
+          </div>
+          <div class="form-field">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" placeholder="••••••••" required />
+          </div>
+          <div class="form-feedback error-text hidden" id="loginFeedback"></div>
+          <button type="submit" class="modal-submit-btn">Sign In to Safe Yatra</button>
+          <p class="auth-helper-note">Authentication enables saving custom routes, favorite hill stops and search history.</p>
+        </form>
+
+        <!-- Signup Form -->
+        <form class="auth-form hidden" id="signupForm">
+          <div class="form-field">
+            <label for="signupName">Full Name</label>
+            <input type="text" id="signupName" placeholder="Traveller Name" required />
+          </div>
+          <div class="form-field">
+            <label for="signupEmail">Email Address</label>
+            <input type="email" id="signupEmail" placeholder="you@example.com" required />
+          </div>
+          <div class="form-field">
+            <label for="signupPassword">Password</label>
+            <input type="password" id="signupPassword" placeholder="Minimum 6 characters" minlength="6" required />
+          </div>
+          <div class="form-feedback error-text hidden" id="signupFeedback"></div>
+          <button type="submit" class="modal-submit-btn">Create Free Account</button>
+        </form>
+      </div>
+
+      <!-- Authenticated Profile View -->
+      <div class="auth-profile-view hidden" id="authProfileView">
+        <div class="profile-avatar"><i class="fa-solid fa-user-check"></i></div>
+        <h3 class="profile-name" id="profileNameDisplay">User</h3>
+        <p class="profile-email" id="profileEmailDisplay">user@example.com</p>
+        <div class="profile-stats-row">
+          <div><strong id="profileSavedCount">0</strong> Saved Places</div>
+          <div><strong id="profileSearchCount">0</strong> Searches</div>
+        </div>
+        <button class="logout-btn" id="btnLogout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/static/js/map.js"></script>
+  <script src="/static/js/route.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+  <script src="/static/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "_note": "Chamoli risk dataset not available yet. Multi-criteria combined risk calculation requires verified road hazard survey.",
+  "status": "unavailable",
+  "district": "Chamoli",
+  "state": "Uttarakhand",
+  "type": "FeatureCollection",
+  "features": []
+}

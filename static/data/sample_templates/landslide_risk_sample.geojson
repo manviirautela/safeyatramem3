@@ -1,0 +1,52 @@
+{
+  "type": "FeatureCollection",
+  "name": "chamoli_landslide_risk_template",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [79.5637, 30.5562]
+      },
+      "properties": {
+        "id": "LS_CHAM_001",
+        "name": "Helang-Marwari Active Landslide Zone",
+        "zone_name": "Helang-Marwari",
+        "road_name": "NH-7 (Badrinath Highway)",
+        "susceptibility": "Very High",
+        "risk_score": 88,
+        "trigger": "Debris Flow / Torrential Monsoon Precipitation",
+        "slope_degrees": 42.5,
+        "recent_history": "Monsoon 2023 road blockage",
+        "status": "Monitored",
+        "survey_date": "2024-05-15"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [79.5702, 30.5698]
+      },
+      "properties": {
+        "id": "LS_CHAM_002",
+        "name": "Joshimath Subsidence & Slope Creep Sector",
+        "zone_name": "Joshimath Town Slope",
+        "road_name": "Joshimath-Auli Road",
+        "susceptibility": "High",
+        "risk_score": 76,
+        "trigger": "Slope Creep / Toe Erosion by Alaknanda",
+        "slope_degrees": 36.0,
+        "recent_history": "Ground fissures mapped in 2023",
+        "status": "High Alert",
+        "survey_date": "2024-06-10"
+      }
+    }
+  ]
+}
