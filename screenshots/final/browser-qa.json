@@ -1,5 +1,5 @@
 {
-  "base_url": "http://127.0.0.1:5012",
+  "base_url": "https://safeyatra-chamoli.onrender.com",
   "viewports": [
     {
       "name": "desktop",
@@ -60,7 +60,7 @@
     "shortest": "44.07 km",
     "alternative": "48.45 km"
   },
-  "blackspot_popup": "Kasba Ghat blackspot section\nOfficially Identified Road Section\nApproximate chainage corridor\nAccident count:\nNot supplied (section record, not crash-level data)\nPWD chainage:\n17.000\u201317.750 km\nSource period:\n2013\u20132016 accident data; PWD site inspection 2017-02-18\nIdentified Factor:\nSharp bends and steep gradient\nApproximate map alignment along OSM road geometry; not a surveyed crash coordinate.\nOpen Uttarakhand PWD source",
+  "blackspot_popup": "Kasba Ghat blackspot section\nOfficially Identified Road Section\nApproximate chainage corridor\nAccident count:\nNot supplied (section record, not crash-level data)\nPWD chainage:\n17.000\u201317.750 km\nSource period:\n2013\u20132016 accident data; PWD site inspection 2017-02-18\nIdentified Factor:\nSharp bends and steep gradient\nApproximate map alignment along OSM road geometry; not a surveyed crash coordinate.\nOpen Uttarakhand PWD source\nStart\nDest",
   "kasba_warning_visible": true,
   "all_responsive_pass": true,
   "all_layers_toggled": true
