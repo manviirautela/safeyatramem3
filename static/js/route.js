@@ -647,7 +647,7 @@ function renderRouteAlternatives(routes) {
         : "Alternative mapped road route";
     }
 
-    document.getElementById("resSafestTitle").innerHTML = `<i class="fa-solid fa-code-fork"></i> ${altP.route_name || altP.label || "Route 2 · Alternative"}`;
+    document.getElementById("resSafestTitle").innerHTML = `<i class="fa-solid fa-code-fork"></i> ${escapeHtml(altP.route_name || altP.label || "Route 2 · Alternative")}`;
     document.getElementById("resSafestDist").textContent = `${altP.distance_km} km`;
     
     const isAltValidated = altP.snap_src_m <= 3500 && altP.snap_dst_m <= 3500 && (altP.road_connectivity?.includes("Verified") || false);

@@ -82,6 +82,42 @@ DATA_DIR  = BASE_DIR / "static" / "data"
 ROUTE_REQUEST_GATE = threading.BoundedSemaphore(1)
 
 
+def _memory_snapshot_mb():
+    """Return credential-free process/container memory readings where exposed by the host."""
+    snapshot = {}
+    try:
+        with open("/proc/self/status", encoding="ascii") as status_file:
+            for line in status_file:
+                if line.startswith("VmRSS:"):
+                    snapshot["rss_mb"] = round(int(line.split()[1]) / 1024, 1)
+                    break
+    except (OSError, ValueError, IndexError):
+        pass
+    for label, path in (("cgroup_current_mb", "/sys/fs/cgroup/memory.current"),
+                        ("cgroup_peak_mb", "/sys/fs/cgroup/memory.peak"),
+                        ("cgroup_v1_usage_mb", "/sys/fs/cgroup/memory/memory.usage_in_bytes"),
+                        ("cgroup_v1_peak_mb", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes")):
+        try:
+            with open(path, encoding="ascii") as memory_file:
+                value = memory_file.read().strip()
+            if value.isdigit():
+                snapshot[label] = round(int(value) / (1024 * 1024), 1)
+        except OSError:
+            continue
+    return snapshot
+
+
+@app.after_request
+def log_route_memory_snapshot(response):
+    # Render Free hides the metrics graph. These periodic server-side samples contain
+    # no request coordinates, account data, cookies, or environment values.
+    if request.path == "/api/find-route":
+        snapshot = _memory_snapshot_mb()
+        if snapshot:
+            logging.info("route_memory status=%s measurements_mb=%s", response.status_code, snapshot)
+    return response
+
+
 def limit_route_calculation(view):
     """Allow one graph-search request at a time per Gunicorn worker."""
     @wraps(view)

@@ -51,3 +51,9 @@ Machine-readable reports: [`reports/gis-final-verification.json`](reports/gis-fi
 ## Production verification still needed
 
 The production branch has not been updated or deployed with this change. Render memory graphs/logs, Linux RSS, deployed route switching, production PostgreSQL regression and the post-deploy restart behavior remain unverified. Do not treat the local RSS figures as proof of Render stability. Deployment should be attempted after the branch is pushed, reviewed and the Render deployment/authentication blocker is addressed.
+
+## Render baseline observed before deployment
+
+On 2026-11-30 the authenticated Render Free dashboard showed four OOM restarts that day. The latest event was at 14:02 local time, reporting memory usage over the 512 MB instance limit; the service recovered at 14:03. The application log for that instance showed the previous start command had four Gunicorn threads, then loaded a 76,125-node / 76,149-edge graph in 27.58 seconds. A district road-exposure API response was 5,373,958 bytes. Together these are evidence of a large retained routing working set and meaningful request concurrency, but the dashboard does not expose the actual peak value. Render marks application memory metrics as unavailable on Free and disables Shell on that plan.
+
+The optimized branch adds a route-request log sample that records process RSS and Linux cgroup current/peak memory where the host exposes those files. It does not record coordinates, account data, cookies, or environment values. These are sampled measurements, not a replacement for Render's continuous graph. After deploy, the sample should be collected through application logs and compared against the 512 MB limit. No production memory reduction is claimed until those post-deployment readings and stability checks are observed.
