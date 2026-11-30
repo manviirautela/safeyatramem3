@@ -1,5 +1,5 @@
 {
-  "base_url": "https://safeyatra-chamoli.onrender.com",
+  "base_url": "http://127.0.0.1:5012",
   "viewports": [
     {
       "name": "desktop",

@@ -107,12 +107,10 @@ def main():
                 offline_result = page.evaluate("fetch('/api/boundary').then(r=>({status:r.status,json:r.json()})).then(async x=>({status:x.status,features:(await x.json).features.length}))")
                 assert offline_result["status"] == 200 and offline_result["features"] > 0
                 report["checks"]["cached_public_boundary_offline"] = "pass"
-                offline_dialog = []
-                page.once("dialog", lambda dialog: (offline_dialog.append(dialog.message), dialog.accept()))
                 page.evaluate("window.SafeYatraRoute.setCoordinate('source',30.3826,79.2126,'Pokhari');window.SafeYatraRoute.setCoordinate('dest',30.2618,79.2182,'Karnaprayag')")
                 page.locator("#btnCalculateRoutes").click()
-                page.wait_for_timeout(500)
-                assert offline_dialog and "require an internet connection" in offline_dialog[0]
+                page.wait_for_function("document.getElementById('routeFeedback').textContent.toLowerCase().includes('internet connection')", timeout=10000)
+                assert not page.locator("#routeFeedback").evaluate("el => el.classList.contains('hidden')")
                 report["checks"]["new_route_offline_explained"] = "pass"
                 offline_response = page.reload(wait_until="domcontentloaded", timeout=30000)
                 assert offline_response and offline_response.status == 200

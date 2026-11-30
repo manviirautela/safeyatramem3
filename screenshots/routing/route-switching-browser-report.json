@@ -1,0 +1,112 @@
+{
+  "base_url": "http://127.0.0.1:5014",
+  "physical_device_tested": false,
+  "routes": [
+    {
+      "source": "Gopeshwar",
+      "destination": "Auli Hill Station",
+      "routeTypes": [
+        "shortest"
+      ],
+      "shortest": "72.28 km",
+      "alternative": null,
+      "warnings": ""
+    },
+    {
+      "source": "Pokhari",
+      "destination": "Karnaprayag",
+      "routeTypes": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest": "44.07 km",
+      "alternative": "48.45 km",
+      "warnings": "Elevated mapped landslide exposure index (70.9/100). This is not a probability forecast."
+    },
+    {
+      "source": "Joshimath",
+      "destination": "Chamoli",
+      "routeTypes": [
+        "shortest"
+      ],
+      "shortest": "49.87 km",
+      "alternative": null,
+      "warnings": ""
+    },
+    {
+      "source": "Karnaprayag",
+      "destination": "Gairsain",
+      "routeTypes": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest": "50.16 km",
+      "alternative": "50.77 km",
+      "warnings": ""
+    },
+    {
+      "source": "Chamoli",
+      "destination": "Gopeshwar",
+      "routeTypes": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest": "10.85 km",
+      "alternative": "11.9 km",
+      "warnings": "Elevated mapped landslide exposure index (70.0/100). This is not a probability forecast."
+    },
+    {
+      "source": "Nandprayag",
+      "destination": "Nandanagar",
+      "routeTypes": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest": "19.58 km",
+      "alternative": "37.3 km",
+      "warnings": "Route passes within 100 m of the officially identified Kasba Ghat blackspot section. The mapped corridor is approximate; this is not an accident probability. \u00b7 Elevated mapped landslide exposure index (65.6/100). This is not a probability forecast."
+    }
+  ],
+  "responsive": [
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "no_horizontal_overflow": true,
+      "route_cards_switch": "pass"
+    },
+    {
+      "viewport": "tablet",
+      "width": 768,
+      "no_horizontal_overflow": true,
+      "route_cards_switch": "pass"
+    },
+    {
+      "viewport": "mobile",
+      "width": 390,
+      "no_horizontal_overflow": true,
+      "route_cards_switch": "pass"
+    }
+  ],
+  "browser_errors": [],
+  "route_switching": {
+    "alternative_card": "pass",
+    "polyline_selection": "pass",
+    "saved_route_matches_selection": true,
+    "alternative_distance": "48.45 km",
+    "selected_metrics_and_warnings": "pass for shortest and alternative",
+    "shortest_exposure_index": 70.9,
+    "alternative_exposure_index": 66.7,
+    "selected_coverage_pct": {
+      "shortest": 100,
+      "alternative": 100
+    },
+    "rapid_endpoint_update": "pass; final response matches latest endpoints",
+    "endpoint_swap": "pass",
+    "card_switch_caused_backend_request": "no; cached routes reused"
+  },
+  "screenshots": [
+    "screenshots/routing/desktop-shortest-active.png",
+    "screenshots/routing/desktop-alternative-active.png"
+  ],
+  "all_passed": true
+}

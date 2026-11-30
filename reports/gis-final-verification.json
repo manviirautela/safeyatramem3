@@ -1,0 +1,750 @@
+{
+  "environment": {
+    "python": "3.11.3",
+    "numpy": "2.4.6",
+    "rasterio": "1.4.4",
+    "networkx": "3.6.1",
+    "shapely": "2.2.0",
+    "road_nodes": 76125,
+    "road_edges": 76149
+  },
+  "tests": [
+    {
+      "name": "Member 1 district boundary validity and bounds",
+      "status": "PASS",
+      "seconds": 0.002,
+      "detail": "valid MultiPolygon, CRS84; bounds=(79.0165, 29.9322, 80.0638, 31.0803); source=Member 1 GADM 4.1 administrative boundary (gadm41_IND_2.json)"
+    },
+    {
+      "name": "Member 2 road exposure count, IDs and class totals",
+      "status": "PASS",
+      "seconds": 0.003,
+      "detail": "5,948 unique seg_id values; source class distribution {'Very High': 2191, 'High': 1088, 'Low': 803, 'Moderate': 734, 'Very Low': 1036, 'Unclassified': 96}"
+    },
+    {
+      "name": "Exposure features geographically inside study area",
+      "status": "PASS",
+      "seconds": 0.267,
+      "detail": "0/5,948 out-of-bound features; all linework intersects district polygon"
+    },
+    {
+      "name": "Raster source and rendered sample: ahp_susceptibility_classes.png",
+      "status": "PASS",
+      "seconds": 2.938,
+      "detail": "EPSG:32644; 3529x4438; res=(28.643032672145083, 28.644164894096413); NoData=0.0; aligned displayed source value=4, RGBA=(np.uint8(227), np.uint8(116), np.uint8(0), np.uint8(205)); 7,804,745 transparent pixels; pixel-for-pixel source warp matches"
+    },
+    {
+      "name": "Raster source and rendered sample: rf_susceptibility_classes.png",
+      "status": "PASS",
+      "seconds": 2.826,
+      "detail": "EPSG:32644; 3529x4438; res=(28.643032685267094, 28.644164877685995); NoData=0.0; aligned displayed source value=3, RGBA=(np.uint8(249), np.uint8(171), np.uint8(0), np.uint8(205)); 7,793,417 transparent pixels; pixel-for-pixel source warp matches"
+    },
+    {
+      "name": "Raster source and rendered sample: rf_susceptibility_probability.png",
+      "status": "PASS",
+      "seconds": 5.982,
+      "detail": "EPSG:32644; 3529x4438; res=(28.643032685267094, 28.644164877685995); NoData=-9999.0; aligned displayed source value=0.027250053361058235, RGBA=(np.uint8(33), np.uint8(140), np.uint8(71), np.uint8(205)); 7,793,417 transparent pixels; pixel-for-pixel source warp matches"
+    },
+    {
+      "name": "Member 1 AHP class raster equality",
+      "status": "PASS",
+      "seconds": 0.195,
+      "detail": "final AHP map pixel-identical to supplied Member 1 class raster"
+    },
+    {
+      "name": "Member 1 historical landslide inventory",
+      "status": "PASS",
+      "seconds": 0.035,
+      "detail": "62 real historical inventory polygons, converted from EPSG:32644, clipped to district; no synthetic risk_score"
+    },
+    {
+      "name": "Flask endpoint /",
+      "status": "PASS",
+      "seconds": 0.029,
+      "detail": "HTTP 200; 35,413 bytes; 28.8 ms"
+    },
+    {
+      "name": "Flask endpoint /api/boundary",
+      "status": "PASS",
+      "seconds": 0.004,
+      "detail": "HTTP 200; 7,856 bytes; 3.5 ms"
+    },
+    {
+      "name": "Flask endpoint /api/roads",
+      "status": "PASS",
+      "seconds": 0.988,
+      "detail": "HTTP 200; 2,117,831 bytes; 987.4 ms"
+    },
+    {
+      "name": "Flask endpoint /api/road-exposure",
+      "status": "PASS",
+      "seconds": 0.02,
+      "detail": "HTTP 200; 6,121,370 bytes; 1.9 ms"
+    },
+    {
+      "name": "Flask endpoint /api/statistics",
+      "status": "PASS",
+      "seconds": 0.987,
+      "detail": "HTTP 200; 615 bytes; 987.2 ms"
+    },
+    {
+      "name": "Flask endpoint /api/analytics",
+      "status": "PASS",
+      "seconds": 0.003,
+      "detail": "HTTP 200; 4,653 bytes; 2.5 ms"
+    },
+    {
+      "name": "Flask endpoint /api/landslide",
+      "status": "PASS",
+      "seconds": 0.033,
+      "detail": "HTTP 200; 279,431 bytes; 33.2 ms"
+    },
+    {
+      "name": "Flask endpoint /api/accidents",
+      "status": "PASS",
+      "seconds": 0.002,
+      "detail": "HTTP 200; 4,502 bytes; 2.0 ms"
+    },
+    {
+      "name": "Flask endpoint /api/combined-risk",
+      "status": "PASS",
+      "seconds": 0.002,
+      "detail": "HTTP 200; 650 bytes; 2.3 ms"
+    },
+    {
+      "name": "Flask endpoint /static/data/susceptibility_rasters.json",
+      "status": "PASS",
+      "seconds": 0.264,
+      "detail": "HTTP 200; 3,985 bytes; 263.9 ms"
+    },
+    {
+      "name": "Served overlay ahp_susceptibility_classes.png",
+      "status": "PASS",
+      "seconds": 0.01,
+      "detail": "HTTP 200; 1,827,804 bytes"
+    },
+    {
+      "name": "Served overlay rf_susceptibility_classes.png",
+      "status": "PASS",
+      "seconds": 0.012,
+      "detail": "HTTP 200; 2,477,322 bytes"
+    },
+    {
+      "name": "Served overlay rf_susceptibility_probability.png",
+      "status": "PASS",
+      "seconds": 0.055,
+      "detail": "HTTP 200; 14,725,259 bytes"
+    },
+    {
+      "name": "Statistics counts and blackspot availability status",
+      "status": "PASS",
+      "seconds": 1.06,
+      "detail": "{\"accident_risk.geojson\": true, \"ahp_susceptibility_classes.png\": true, \"chamoli_boundary.geojson\": true, \"combined_risk.geojson\": false, \"landslide_risk.geojson\": true, \"rf_susceptibility_classes.png\": true, \"rf_susceptibility_probability.png\": true, \"road_landslide_exposure.geojson\": true, \"roads.geojson\": true}"
+    },
+    {
+      "name": "Local search: Gopeshwar",
+      "status": "PASS",
+      "seconds": 0.002,
+      "detail": "HTTP 200; 1 local result(s); 30.4182,79.3321"
+    },
+    {
+      "name": "Local search: Chamoli",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.4036,79.3306"
+    },
+    {
+      "name": "Local search: Joshimath",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.5556,79.5613"
+    },
+    {
+      "name": "Local search: Jyotirmath",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.5556,79.5613"
+    },
+    {
+      "name": "Local search: Karnaprayag",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.2618,79.2182"
+    },
+    {
+      "name": "Local search: Nandprayag",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.3279,79.3214"
+    },
+    {
+      "name": "Local search: Pipalkoti",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.4335,79.4284"
+    },
+    {
+      "name": "Local search: Badrinath",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.7423,79.493"
+    },
+    {
+      "name": "Local search: Govindghat",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.6251,79.5549"
+    },
+    {
+      "name": "Local search: Gairsain",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.0546,79.29"
+    },
+    {
+      "name": "Local search: Tharali",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.1472,79.538"
+    },
+    {
+      "name": "Local search: Narayanbagar",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.1596,79.3774"
+    },
+    {
+      "name": "Local search: Dewal",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.1085,79.6256"
+    },
+    {
+      "name": "Local search: Pokhari",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.3826,79.2126"
+    },
+    {
+      "name": "Local search: Ghat",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.25848,79.44812"
+    },
+    {
+      "name": "Local search: Nandanagar",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.25848,79.44812"
+    },
+    {
+      "name": "Local search: Tapovan",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; 1 local result(s); 30.48853,79.62527"
+    },
+    {
+      "name": "Reject coordinate search outside Chamoli",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "outside point rejected"
+    },
+    {
+      "name": "Empty location search handling",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 200; empty list; no geocoder request required"
+    },
+    {
+      "name": "District-clipped network and per-edge exposure linkage",
+      "status": "PASS",
+      "seconds": 0.333,
+      "detail": "76,125 nodes, 76,149 edges; 75,097 segment-associated / 1,052 unknown; 496 OSM IDs have varying exposure classes"
+    },
+    {
+      "name": "Risk cost formula and unknown exposure treatment",
+      "status": "PASS",
+      "seconds": 0.197,
+      "detail": "known edge index=70.61855670103093, λ=.5 cost=91.51; unknown edge cost=36.25 (distance-only); shared graph unchanged"
+    },
+    {
+      "name": "Route: Gopeshwar -> Joshimath",
+      "status": "PASS",
+      "seconds": 0.896,
+      "detail": "60.72 km; exposure=52.6; coverage=100.0%; snaps=1/21 m; 839.0 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Gopeshwar -> Karnaprayag",
+      "status": "PASS",
+      "seconds": 0.562,
+      "detail": "41.52 km; exposure=65.2; coverage=100.0%; snaps=1/4 m; 525.2 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Joshimath -> Badrinath",
+      "status": "PASS",
+      "seconds": 0.248,
+      "detail": "43.45 km; exposure=51.0; coverage=100.0%; snaps=21/32 m; 205.4 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Karnaprayag -> Nandprayag",
+      "status": "PASS",
+      "seconds": 0.262,
+      "detail": "20.07 km; exposure=63.0; coverage=100.0%; snaps=4/5 m; 247.3 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Pipalkoti -> Joshimath",
+      "status": "PASS",
+      "seconds": 0.358,
+      "detail": "34.34 km; exposure=44.8; coverage=100.0%; snaps=14/21 m; 329.2 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Gopeshwar -> Pokhari",
+      "status": "PASS",
+      "seconds": 0.454,
+      "detail": "44.43 km; exposure=69.9; coverage=100.0%; snaps=1/569 m; 412.3 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Karnaprayag -> Gairsain",
+      "status": "PASS",
+      "seconds": 0.558,
+      "detail": "50.16 km; exposure=58.6; coverage=100.0%; snaps=4/31 m; 480.9 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Tharali -> Dewal",
+      "status": "PASS",
+      "seconds": 0.268,
+      "detail": "50.77 km; exposure=64.2; coverage=100.0%; snaps=728/323 m; 195.4 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Narayanbagar -> Tharali",
+      "status": "PASS",
+      "seconds": 0.527,
+      "detail": "52.48 km; exposure=65.6; coverage=100.0%; snaps=249/728 m; 485.4 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Joshimath -> Tapovan",
+      "status": "PASS",
+      "seconds": 0.079,
+      "detail": "14.77 km; exposure=45.9; coverage=100.0%; snaps=21/284 m; 68.5 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Govindghat -> Badrinath",
+      "status": "PASS",
+      "seconds": 0.167,
+      "detail": "23.59 km; exposure=57.6; coverage=100.0%; snaps=6/32 m; 134.6 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Chamoli -> Pipalkoti",
+      "status": "PASS",
+      "seconds": 0.145,
+      "detail": "15.53 km; exposure=57.6; coverage=100.0%; snaps=2/14 m; 136.2 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Nandprayag -> Nandanagar",
+      "status": "PASS",
+      "seconds": 0.185,
+      "detail": "19.58 km; exposure=65.6; coverage=100.0%; snaps=5/132 m; 171.2 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Gopeshwar -> Badrinath",
+      "status": "PASS",
+      "seconds": 0.691,
+      "detail": "104.06 km; exposure=52.0; coverage=100.0%; snaps=1/32 m; 606.5 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Route: Karnaprayag -> Dewal",
+      "status": "PASS",
+      "seconds": 0.773,
+      "detail": "81.7 km; exposure=63.6; coverage=100.0%; snaps=4/323 m; 690.7 ms; road-edge geometry verified"
+    },
+    {
+      "name": "Independent route distance comparison (OSRM)",
+      "status": "PASS",
+      "seconds": 3.762,
+      "detail": "Gopeshwar-Joshimath: app 60.72 km, OSRM 60.71 km, Δ 0.01%; Gopeshwar-Karnaprayag: app 41.52 km, OSRM 41.49 km, Δ 0.07%; Joshimath-Badrinath: app 43.45 km, OSRM 43.43 km, Δ 0.04%"
+    },
+    {
+      "name": "Risk weight sensitivity at λ 0, 0.5 and 1.5",
+      "status": "PASS",
+      "seconds": 2.137,
+      "detail": "[{\"lambda\": 0, \"shortest_km\": 41.52, \"alternative_km\": 45.87, \"measured_edge_risk_cost\": 44.44}, {\"lambda\": 0.5, \"shortest_km\": 41.52, \"alternative_km\": 46.89, \"measured_edge_risk_cost\": 91.51}, {\"lambda\": 1.5, \"shortest_km\": 41.52, \"alternative_km\": 46.89, \"measured_edge_risk_cost\": 185.66}]; edge costs change monotonically, but route selection did not change for this corridor"
+    },
+    {
+      "name": "Incomplete-coverage route warning and unknown edge exclusion",
+      "status": "PASS",
+      "seconds": 1.247,
+      "detail": "coverage falls to 99.4%; warning explicitly states unmatched distance"
+    },
+    {
+      "name": "Route edge case: missing endpoint",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 400; Please provide valid source_lat, source_lon, dest_lat, dest_lon coordinates."
+    },
+    {
+      "name": "Route edge case: outside district",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 400; Both route endpoints must lie inside Chamoli District."
+    },
+    {
+      "name": "Route edge case: invalid lambda",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 400; Risk weight must be between 0 and 1.5."
+    },
+    {
+      "name": "Route edge case: same snapped point",
+      "status": "PASS",
+      "seconds": 0.001,
+      "detail": "HTTP 400; Start and destination resolve to the same mapped road point. Choose two distinct locations."
+    },
+    {
+      "name": "Expected disconnected route returns no-path error",
+      "status": "PASS",
+      "seconds": 0.003,
+      "detail": "Mana–Badrinath has no connected graph path; API returns explicit HTTP 404 rather than a fabricated line"
+    },
+    {
+      "name": "Member 2 accident and ML outputs match originals",
+      "status": "PASS",
+      "seconds": 0.003,
+      "detail": "979 accidents 2001–2022; yearly CSV exact; RF AUC=0.8283850574712643, balanced accuracy=0.7239942528735632; feature importance exact"
+    }
+  ],
+  "routes": [
+    {
+      "from": "Gopeshwar",
+      "to": "Joshimath",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 60.72,
+      "exposure_index": 52.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 1,
+      "snap_destination_m": 21,
+      "elapsed_ms": 839.0,
+      "geometry_vertices": 1852,
+      "route_warnings": []
+    },
+    {
+      "from": "Gopeshwar",
+      "to": "Karnaprayag",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 41.52,
+      "exposure_index": 65.2,
+      "coverage_pct": 100.0,
+      "alt_distance_km": 46.89,
+      "alt_exposure_index": 67.7,
+      "alt_coverage_pct": 100.0,
+      "snap_source_m": 1,
+      "snap_destination_m": 4,
+      "elapsed_ms": 525.2,
+      "geometry_vertices": 1218,
+      "route_warnings": [
+        "Shortest route: Elevated mapped landslide exposure index (65.2/100). This is not a probability forecast.",
+        "Alternative route: Elevated mapped landslide exposure index (67.7/100). This is not a probability forecast."
+      ]
+    },
+    {
+      "from": "Joshimath",
+      "to": "Badrinath",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 43.45,
+      "exposure_index": 51.0,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 21,
+      "snap_destination_m": 32,
+      "elapsed_ms": 205.4,
+      "geometry_vertices": 1601,
+      "route_warnings": []
+    },
+    {
+      "from": "Karnaprayag",
+      "to": "Nandprayag",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 20.07,
+      "exposure_index": 63.0,
+      "coverage_pct": 100.0,
+      "alt_distance_km": 22.96,
+      "alt_exposure_index": 66.4,
+      "alt_coverage_pct": 100.0,
+      "snap_source_m": 4,
+      "snap_destination_m": 5,
+      "elapsed_ms": 247.3,
+      "geometry_vertices": 537,
+      "route_warnings": [
+        "Shortest route: Elevated mapped landslide exposure index (63.0/100). This is not a probability forecast.",
+        "Alternative route: Elevated mapped landslide exposure index (66.4/100). This is not a probability forecast."
+      ]
+    },
+    {
+      "from": "Pipalkoti",
+      "to": "Joshimath",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 34.34,
+      "exposure_index": 44.8,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 14,
+      "snap_destination_m": 21,
+      "elapsed_ms": 329.2,
+      "geometry_vertices": 1084,
+      "route_warnings": []
+    },
+    {
+      "from": "Gopeshwar",
+      "to": "Pokhari",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 44.43,
+      "exposure_index": 69.9,
+      "coverage_pct": 100.0,
+      "alt_distance_km": 81.7,
+      "alt_exposure_index": 68.6,
+      "alt_coverage_pct": 100.0,
+      "snap_source_m": 1,
+      "snap_destination_m": 569,
+      "elapsed_ms": 412.3,
+      "geometry_vertices": 1287,
+      "route_warnings": [
+        "Shortest route: Elevated mapped landslide exposure index (69.9/100). This is not a probability forecast.",
+        "Alternative route: Elevated mapped landslide exposure index (68.6/100). This is not a probability forecast."
+      ]
+    },
+    {
+      "from": "Karnaprayag",
+      "to": "Gairsain",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 50.16,
+      "exposure_index": 58.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": 50.77,
+      "alt_exposure_index": 57.9,
+      "alt_coverage_pct": 100.0,
+      "snap_source_m": 4,
+      "snap_destination_m": 31,
+      "elapsed_ms": 480.9,
+      "geometry_vertices": 1997,
+      "route_warnings": []
+    },
+    {
+      "from": "Tharali",
+      "to": "Dewal",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 50.77,
+      "exposure_index": 64.2,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 728,
+      "snap_destination_m": 323,
+      "elapsed_ms": 195.4,
+      "geometry_vertices": 1554,
+      "route_warnings": [
+        "Shortest route: Elevated mapped landslide exposure index (64.2/100). This is not a probability forecast."
+      ]
+    },
+    {
+      "from": "Narayanbagar",
+      "to": "Tharali",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 52.48,
+      "exposure_index": 65.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 249,
+      "snap_destination_m": 728,
+      "elapsed_ms": 485.4,
+      "geometry_vertices": 1521,
+      "route_warnings": [
+        "Shortest route: Elevated mapped landslide exposure index (65.6/100). This is not a probability forecast."
+      ]
+    },
+    {
+      "from": "Joshimath",
+      "to": "Tapovan",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 14.77,
+      "exposure_index": 45.9,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 21,
+      "snap_destination_m": 284,
+      "elapsed_ms": 68.5,
+      "geometry_vertices": 434,
+      "route_warnings": []
+    },
+    {
+      "from": "Govindghat",
+      "to": "Badrinath",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 23.59,
+      "exposure_index": 57.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 6,
+      "snap_destination_m": 32,
+      "elapsed_ms": 134.6,
+      "geometry_vertices": 797,
+      "route_warnings": []
+    },
+    {
+      "from": "Chamoli",
+      "to": "Pipalkoti",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 15.53,
+      "exposure_index": 57.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 2,
+      "snap_destination_m": 14,
+      "elapsed_ms": 136.2,
+      "geometry_vertices": 333,
+      "route_warnings": []
+    },
+    {
+      "from": "Nandprayag",
+      "to": "Nandanagar",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 19.58,
+      "exposure_index": 65.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": 37.3,
+      "alt_exposure_index": 63.8,
+      "alt_coverage_pct": 100.0,
+      "snap_source_m": 5,
+      "snap_destination_m": 132,
+      "elapsed_ms": 171.2,
+      "geometry_vertices": 511,
+      "route_warnings": [
+        "Shortest route: Route passes within 100 m of the officially identified Kasba Ghat blackspot section. The mapped corridor is approximate; this is not an accident probability.",
+        "Shortest route: Elevated mapped landslide exposure index (65.6/100). This is not a probability forecast.",
+        "Alternative route: Elevated mapped landslide exposure index (63.8/100). This is not a probability forecast."
+      ]
+    },
+    {
+      "from": "Gopeshwar",
+      "to": "Badrinath",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 104.06,
+      "exposure_index": 52.0,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 1,
+      "snap_destination_m": 32,
+      "elapsed_ms": 606.5,
+      "geometry_vertices": 3446,
+      "route_warnings": []
+    },
+    {
+      "from": "Karnaprayag",
+      "to": "Dewal",
+      "status": "PASS",
+      "http": 200,
+      "distance_km": 81.7,
+      "exposure_index": 63.6,
+      "coverage_pct": 100.0,
+      "alt_distance_km": null,
+      "alt_exposure_index": null,
+      "alt_coverage_pct": null,
+      "snap_source_m": 4,
+      "snap_destination_m": 323,
+      "elapsed_ms": 690.7,
+      "geometry_vertices": 2276,
+      "route_warnings": [
+        "Shortest route: Elevated mapped landslide exposure index (63.6/100). This is not a probability forecast."
+      ]
+    }
+  ],
+  "endpoint_metrics": {
+    "/": {
+      "status": 200,
+      "ms": 28.8,
+      "bytes": 35413
+    },
+    "/api/boundary": {
+      "status": 200,
+      "ms": 3.5,
+      "bytes": 7856
+    },
+    "/api/roads": {
+      "status": 200,
+      "ms": 987.4,
+      "bytes": 2117831
+    },
+    "/api/road-exposure": {
+      "status": 200,
+      "ms": 1.9,
+      "bytes": 6121370
+    },
+    "/api/statistics": {
+      "status": 200,
+      "ms": 987.2,
+      "bytes": 615
+    },
+    "/api/analytics": {
+      "status": 200,
+      "ms": 2.5,
+      "bytes": 4653
+    },
+    "/api/landslide": {
+      "status": 200,
+      "ms": 33.2,
+      "bytes": 279431
+    },
+    "/api/accidents": {
+      "status": 200,
+      "ms": 2.0,
+      "bytes": 4502
+    },
+    "/api/combined-risk": {
+      "status": 200,
+      "ms": 2.3,
+      "bytes": 650
+    },
+    "/static/data/susceptibility_rasters.json": {
+      "status": 200,
+      "ms": 263.9,
+      "bytes": 3985
+    }
+  },
+  "summary": {
+    "total": 67,
+    "passed": 67,
+    "failed": 0,
+    "blocked": 0,
+    "blocked_routes": 0
+  }
+}

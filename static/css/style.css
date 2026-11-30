@@ -779,6 +779,21 @@ input[type="range"] {
   margin-top: 12px;
 }
 
+.route-feedback {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: #e8f0fe;
+  color: #174ea6;
+}
+.route-feedback-loading { display: flex; align-items: center; gap: 8px; }
+.route-feedback-success { background: #e6f4ea; color: #137333; }
+.route-feedback-warning { background: #fef7e0; color: #7a4f01; }
+.route-feedback-error { background: #fce8e6; color: #b3261e; }
+.route-retry-btn { margin-top: 8px; min-height: 40px; width: 100%; }
+
 .route-disclaimer-pill {
   background: #fef7e0;
   border: 1px solid #f9ab00;
@@ -815,8 +830,14 @@ input[type="range"] {
   padding: 12px 14px;
   margin-bottom: 10px;
   cursor: pointer;
+  touch-action: manipulation;
   position: relative;
   transition: all 0.15s ease;
+}
+
+.route-card:focus-visible {
+  outline: 3px solid rgba(26,115,232,.35);
+  outline-offset: 2px;
 }
 
 .route-card:hover {
@@ -1776,6 +1797,9 @@ input[type="range"] {
 .leaflet-control-layers-toggle {
   width: 38px;
   height: 38px;
+  background-image: url("/static/vendor/leaflet/images/layers.svg");
+  background-size: 26px 26px;
+  background-position: center;
 }
 
 .leaflet-control-layers-expanded {
