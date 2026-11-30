@@ -21,7 +21,7 @@ from pathlib import Path
 from functools import wraps
 from urllib.parse import urlparse
 from types import SimpleNamespace
-from flask import (Flask, jsonify, render_template, request, session)
+from flask import (Flask, jsonify, render_template, request, session, send_from_directory)
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
 from sqlalchemy import func, select, text, update
@@ -811,6 +811,27 @@ def healthz():
     """Lightweight readiness check for production hosting probes."""
     ready = CHAMOLI_POLYGON is not None and ROAD_GRAPH is not None and ROAD_GRAPH.number_of_edges() > 0
     return jsonify({"status": "ok" if ready else "not_ready"}), 200 if ready else 503
+
+@app.route("/sw.js")
+def service_worker():
+    """Serve the worker at the origin root so it can control the application."""
+    response = send_from_directory(BASE_DIR / "static", "sw.js", mimetype="application/javascript", max_age=0)
+    response.headers["Service-Worker-Allowed"] = "/"
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+@app.route("/api/validate-location", methods=["POST"])
+def api_validate_location():
+    """Validate a user-requested device location without persisting it."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        lat, lon = float(payload["latitude"]), float(payload["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"status": "error", "message": "A valid latitude and longitude are required."}), 400
+    if not math.isfinite(lat) or not math.isfinite(lon) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify({"status": "error", "message": "The device returned invalid coordinates."}), 400
+    inside, message = is_point_in_chamoli(lat, lon)
+    return jsonify({"status": "ok" if inside else "outside", "inside_chamoli": inside, "message": message})
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 6. DATASET APIS (REAL DATA ONLY)

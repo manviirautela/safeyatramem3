@@ -450,12 +450,18 @@ async function calculateRoutes() {
     RouteManager.cachedRoutes = data.routes;
     RouteManager.saveContext = data.save_context || null;
     renderRouteAlternatives(data.routes);
+    window.SafeYatraPWA?.rememberComparison(data.routes, {
+      source: document.getElementById("routeSourceInput").value.trim(),
+      destination: document.getElementById("routeDestInput").value.trim()
+    });
 
   } catch (err) {
     btn.innerHTML = `<i class="fa-solid fa-route"></i> Calculate Route`;
     btn.disabled = false;
     console.error("Route calculation error:", err);
-    alert("Failed to connect to route engine. Check server status.");
+    alert(!navigator.onLine
+      ? "Route calculations require an internet connection. Previously loaded public information may still be available offline."
+      : "SafeYatra could not reach the route engine. The free hosting service may be waking after an idle period; wait a moment and retry.");
   }
 }
 

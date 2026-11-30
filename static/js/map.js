@@ -19,6 +19,7 @@ let gMap = null;
 let leafletLayerControl = null;
 let documentedBlackspotCandidates = [];
 let blackspotLayerMessage = "Officially documented blackspot sections. One approximate corridor is mapped; one lacks usable coordinates.";
+let deviceLocationMarker = null;
 
 const mapLayers = {
   boundary: null,
@@ -130,6 +131,7 @@ function initSafeYatraMap() {
     gMap.flyTo(CHAMOLI_COORDS, DEFAULT_ZOOM, { duration: 1 });
   });
   document.getElementById("btnLocateMe").addEventListener("click", locateUser);
+  document.getElementById("btnUseLocationAsStart")?.addEventListener("click", locateUser);
 
   // Bind Side Panel Layer Checkbox Toggles
   bindLayerToggle("chkLayerBoundary", mapLayers.boundary);
@@ -633,27 +635,49 @@ function hidePlaceDetailCard() {
 }
 
 function locateUser() {
-  if (!navigator.geolocation) {
-    alert("Geolocation is not supported by your browser.");
-    return;
+  const status = document.getElementById("locationStatus");
+  const locationButton = document.getElementById("btnUseLocationAsStart");
+  const setStatus = (message) => { if (status) status.textContent = message; };
+  if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+    setStatus("Current location requires a secure HTTPS connection."); return;
   }
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const { latitude, longitude } = pos.coords;
+  if (!navigator.geolocation) { setStatus("This browser does not support device location."); return; }
+  setStatus("Waiting for your location permission…");
+  if (locationButton) locationButton.disabled = true;
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude, longitude } = pos.coords;
+    try {
+      const response = await fetch("/api/validate-location", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ latitude, longitude }), cache: "no-store"
+      });
+      const validation = await response.json();
+      if (!response.ok || !validation.inside_chamoli) {
+        setStatus(validation.message || "Your location is outside the Chamoli study boundary. It was not added to the route.");
+        return;
+      }
+      if (deviceLocationMarker) gMap.removeLayer(deviceLocationMarker);
+      deviceLocationMarker = L.circleMarker([latitude, longitude], {
+        radius: 8, fillColor: "#1a73e8", color: "#ffffff", weight: 3, fillOpacity: 1
+      }).addTo(gMap).bindPopup("Your current location · held temporarily in this page");
       gMap.flyTo([latitude, longitude], 14);
-      L.circleMarker([latitude, longitude], {
-        radius: 8,
-        fillColor: "#1a73e8",
-        color: "#ffffff",
-        weight: 3,
-        fillOpacity: 1
-      }).addTo(gMap).bindPopup("Your Location").openPopup();
-    },
-    (err) => {
-      console.warn("Geolocation error:", err.message);
-      alert("Unable to retrieve location. Please check browser permissions.");
-    }
-  );
+      deviceLocationMarker.openPopup();
+      window.SafeYatraRoute.setCoordinate("source", latitude, longitude, "My current location");
+      window.SafeYatraMain?.openPanelTab("tab-directions");
+      document.getElementById("sidePanel")?.classList.remove("hidden");
+      setStatus("Location is inside Chamoli and set as route start. It is only held in this page and was not saved.");
+    } catch (error) {
+      setStatus("Could not verify your location. Connect to the internet and try again.");
+    } finally { if (locationButton) locationButton.disabled = false; }
+  }, (error) => {
+    const messages = {
+      1: "Location permission was denied. Allow location in browser settings and try again.",
+      2: "Your device could not determine a location. Check location services and retry.",
+      3: "Location request timed out. Please try again."
+    };
+    setStatus(messages[error.code] || "Unable to retrieve your location.");
+    if (locationButton) locationButton.disabled = false;
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
 }
 
 window.SafeYatraMap = {

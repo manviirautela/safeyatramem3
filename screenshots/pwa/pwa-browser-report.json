@@ -1,0 +1,59 @@
+{
+  "base_url": "http://127.0.0.1:5012",
+  "device_mode": "Playwright Chromium emulation; no physical device used",
+  "viewports": [
+    {
+      "name": "desktop",
+      "viewport": 1440,
+      "doc": 1440,
+      "body": 1440,
+      "overflowX": "clip",
+      "horizontal_overflow": false
+    },
+    {
+      "name": "tablet",
+      "viewport": 768,
+      "doc": 768,
+      "body": 768,
+      "overflowX": "clip",
+      "horizontal_overflow": false
+    },
+    {
+      "name": "mobile",
+      "viewport": 390,
+      "doc": 390,
+      "body": 390,
+      "overflowX": "clip",
+      "horizontal_overflow": false
+    }
+  ],
+  "checks": {
+    "desktop_chromium_manifest_validation": "pass",
+    "desktop_manifest_and_worker": "pass",
+    "desktop_install_button": "pass (browser prompt simulated)",
+    "desktop_device_favorite": "pass",
+    "real_route_and_local_comparison": "pass",
+    "geolocation_outside_boundary_rejected": "pass (mocked Delhi coordinate)",
+    "geolocation_inside_boundary_transient": "pass (mocked Chamoli coordinate)",
+    "cached_public_boundary_offline": "pass",
+    "new_route_offline_explained": "pass",
+    "app_shell_offline": "pass",
+    "tablet_chromium_manifest_validation": "pass",
+    "tablet_manifest_and_worker": "pass",
+    "tablet_install_button": "pass (browser prompt simulated)",
+    "tablet_device_favorite": "pass",
+    "mobile_chromium_manifest_validation": "pass",
+    "mobile_manifest_and_worker": "pass",
+    "mobile_install_button": "pass (browser prompt simulated)",
+    "mobile_device_favorite": "pass"
+  },
+  "screenshots": [
+    "screenshots/pwa/desktop-route-and-local-saves.png",
+    "screenshots/pwa/desktop-device-saved.png",
+    "screenshots/pwa/desktop-offline-shell.png",
+    "screenshots/pwa/desktop-layers.png",
+    "screenshots/pwa/tablet-layers.png",
+    "screenshots/pwa/mobile-layers.png"
+  ],
+  "browser_errors": []
+}

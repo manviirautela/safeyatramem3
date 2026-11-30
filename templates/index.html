@@ -2,9 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Safe Yatra – Chamoli District Road Safety & Navigation System</title>
   <meta name="description" content="GIS-based road safety and risk-aware navigation system for Chamoli district, Uttarakhand, India." />
+  <meta name="theme-color" content="#174ea6" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SafeYatra" />
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="icon" href="/static/icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
 
   <!-- Google Fonts: Google Sans / Roboto / Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,8 +22,8 @@
   <!-- Font Awesome 6 Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- Leaflet 1.9.4 CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <!-- Locally hosted Leaflet assets keep the map interface available offline. -->
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
 
   <!-- Safe Yatra Custom Design -->
   <link rel="stylesheet" href="/static/css/style.css" />
@@ -59,6 +67,7 @@
       <button class="icon-btn account-action-btn" id="btnOpenAccountModal" title="Account / Profile">
         <i class="fa-regular fa-circle-user"></i>
       </button>
+        <button class="install-app-btn hidden" id="btnInstallApp" type="button"><i class="fa-solid fa-download"></i><span>Install</span></button>
     </div>
 
     <!-- Autocomplete dropdown suggestions -->
@@ -150,6 +159,10 @@
               <ul class="waypoint-suggestions-list" id="destSuggestionsList"></ul>
             </div>
           </div>
+        </div>
+        <div class="device-location-row">
+          <button class="secondary-btn" id="btnUseLocationAsStart" type="button"><i class="fa-solid fa-location-crosshairs"></i> Use my location as start</button>
+          <span id="locationStatus" role="status" aria-live="polite">Your location is requested only after you tap. It is checked against Chamoli and is not stored.</span>
         </div>
 
         <!-- Risk Sensitivity Parameter Slider (Lambda in route_cost = distance * (1 + lambda * risk)) -->
@@ -250,6 +263,7 @@
           <ul class="segments-list" id="segmentsList"></ul>
         </div>
         <button class="secondary-btn save-route-action" id="btnSaveRoute" type="button"><i class="fa-solid fa-bookmark"></i> Save calculated route</button>
+        <button class="secondary-btn save-route-action" id="btnSaveLocalComparison" type="button"><i class="fa-solid fa-mobile-screen"></i> Save comparison on this device</button>
         <p class="form-feedback hidden" id="routeSaveFeedback" aria-live="polite"></p>
       </div>
     </div>
@@ -455,8 +469,17 @@
     <!-- TAB 5: SAVED PLACES & SEARCH HISTORY -->
     <div class="panel-content tab-pane hidden" id="tab-saved">
       <div class="saved-places-wrapper">
-        <div class="saved-header-row">
-          <span class="saved-title">Your Saved Chamoli Locations</span>
+        <section class="device-saved-section" aria-labelledby="deviceSavedHeading">
+          <div class="saved-header-row"><span class="saved-title" id="deviceSavedHeading">Saved on this device</span><button class="text-link-btn" id="btnClearDeviceSaved" type="button">Clear</button></div>
+          <p class="device-storage-note">These favorites and route summaries stay in this browser only. They are not synced to your account.</p>
+          <button class="secondary-btn" id="btnInstallAppHelp" type="button"><i class="fa-solid fa-download"></i> Install SafeYatra</button>
+          <details class="install-help"><summary>Install on iPhone or an unsupported browser</summary><p>On iPhone or iPad, open this page in Safari, tap Share, then choose <strong>Add to Home Screen</strong>. In other browsers, open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong> if offered. Installation availability depends on browser and device.</p></details>
+          <ul class="saved-items-list" id="deviceFavoritesList"><li class="empty-state">No device favorites yet.</li></ul>
+          <div class="saved-header-row mt-4"><span class="saved-title">Previous route comparisons</span></div>
+          <ul class="saved-items-list" id="deviceComparisonsList"><li class="empty-state">No route comparisons saved on this device.</li></ul>
+        </section>
+        <div class="saved-header-row mt-4">
+          <span class="saved-title">Account-synced saved locations</span>
           <button class="text-link-btn" id="btnRefreshSaved">Refresh</button>
         </div>
         <ul class="saved-items-list" id="savedPlacesList">
@@ -530,6 +553,7 @@
       <button class="btn-detail-action secondary" id="btnSaveThisPlace">
         <i class="fa-regular fa-bookmark"></i> Save
       </button>
+      <button class="btn-detail-action secondary" id="btnSaveDevicePlace" type="button"><i class="fa-solid fa-mobile-screen"></i> This device</button>
     </div>
   </div>
 
@@ -595,10 +619,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
   <script src="/static/js/map.js"></script>
   <script src="/static/js/route.js"></script>
   <script src="/static/js/dashboard.js"></script>
   <script src="/static/js/main.js"></script>
+  <script src="/static/js/pwa.js" defer></script>
 </body>
 </html>

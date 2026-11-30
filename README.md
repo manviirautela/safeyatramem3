@@ -18,6 +18,10 @@ It is a project decision-support demonstration. It does not provide live road co
 - Uttarakhand PWD-identified Chamoli blackspot sections. Kasba Ghat's official 17.000–17.750 km chainage is shown as an explicitly approximate corridor along the app's OSM route; Sanaga Bend/Rangtoli remains unplotted because the official PWD GIS coordinate is only the placeholder 30,79. Routes near the mappable section receive a source-backed warning.
 - Responsive map controls, directions, layer, analytics and risk-guide panels, plus the existing account interface.
 - Persistent account data through SQLAlchemy and PostgreSQL: scrypt password hashes, saved places, server-verified route snapshots and search history. GIS and ML datasets remain static assets, separate from user data.
+- Installable Progressive Web App with standalone display, SafeYatra app icons, Apple touch icon, update prompt and versioned service worker.
+- Optional browser geolocation, requested only after a user tap and checked against the actual Chamoli district polygon before being used as a route start. A device fix is held in page memory only; it is not sent to search history or saved unless the user explicitly saves a favorite.
+- Device-only favorites and route comparison summaries in browser local storage, with clear/remove controls. These are separate from account-synced data and remain on the device/browser profile.
+- Limited offline support: app shell and previously retrieved public GIS/analytics responses may be available. Search and new routes require a network. OpenStreetMap tile URLs and authenticated user data are never cached by the service worker.
 
 ## Account data architecture
 
@@ -75,7 +79,8 @@ See [`DATABASE_DOCUMENTATION.md`](DATABASE_DOCUMENTATION.md) for complete column
 - `database.py`: SQLAlchemy schema and connection/session helpers; pooled SSL PostgreSQL connections, bounded for the Render single-worker service, with controlled failure responses.
 - `migrations/`: Alembic schema history; PostgreSQL Row Level Security policies and a restricted server-only `safeyatra_app` role.
 - `templates/`: application and informational HTML.
-- `static/js/`: Leaflet map, routing UI and analytics dashboard.
+- `static/js/`: Leaflet map, routing UI, analytics dashboard and PWA install/device storage behavior; `static/sw.js` is the versioned offline/update worker and `static/manifest.webmanifest` is the install manifest.
+- `static/vendor/leaflet/`: locally served Leaflet 1.9.4 bundle and its BSD license, so the map code initializes when offline.
 - `static/css/`: map, panel, dashboard and responsive styles.
 - `static/data/`: runtime GeoJSON, CSV/JSON metrics, transparent raster PNGs and their georeferencing manifest. The production app does not need Rasterio, GDAL, or the source GeoTIFFs.
 - `scripts/build_susceptibility_overlays.py`: reproducible build-time reprojection and masking of the four supplied GeoTIFFs.
@@ -127,6 +132,16 @@ python app.py
 ```
 
 Open `http://127.0.0.1:5000/`. The built-in server is for local demonstrations only.
+
+## Install and offline use
+
+On Android/Chromium browsers, use the in-app **Install** button when the browser offers installation, or the browser menu's **Install app** action. On iPhone/iPad, open the HTTPS site in Safari, tap **Share**, then **Add to Home Screen**. Browser support varies; the site explains the manual path when a native install prompt is unavailable. Geolocation is opt-in: tap **Use my location as start**, grant the browser permission, and the service checks the point against the Chamoli polygon. The coordinates are sent only in that user-triggered boundary-validation request and, if the user calculates a route, the route request; they are not added to search history or account storage. The fix stays in page memory and a point outside the study area is rejected. A destination is written to browser storage only if the user explicitly saves it as a device favorite.
+
+The worker uses a versioned shell cache and a bounded cache of public, same-origin GIS/analytics GET responses. It excludes `/api/auth/*`, search, route POSTs, geolocation validation, and all cross-origin resources such as OSM tiles. Previously retrieved public data and the application shell may be available offline; route calculation/search still require internet. Users can clear device favorites and route summaries from the Saved panel; browser storage can also be cleared using browser settings. Leaflet is bundled locally with its BSD license; base map tiles remain online-only.
+
+## PWA and browser tests
+
+Install development test tools from `requirements-dev.txt`, start the Flask app on port 5012, then run `python scripts/test_pwa_browser.py` for install metadata, worker registration/cache exclusions, offline fallback, device-local storage, mocked geolocation boundary behavior, and desktop/tablet/mobile viewports. The browser harness uses an explicitly mocked location; it does not read a physical device's position. Python API/data tests run with `python -m pytest tests -q`. Existing live-server audit scripts in the repository root must be run separately against a started app and are not safe for generic pytest collection. Detailed evidence and limitations are in [`PWA_TEST_REPORT.md`](PWA_TEST_REPORT.md).
 
 ## Rebuild raster overlays (optional)
 

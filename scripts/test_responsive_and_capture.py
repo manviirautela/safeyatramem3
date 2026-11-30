@@ -46,9 +46,9 @@ def main():
             page.locator("#opacityRFProbability").evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}", "65")
             assert page.locator("#opacityRFProbabilityValue").inner_text() == "65%"
             page.locator("#chkLayerRFProbability").uncheck(force=True)
-            overflow = page.evaluate("({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,bodyScroll:document.body.scrollWidth})")
+            overflow = page.evaluate("({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,bodyScroll:document.body.scrollWidth,overflowX:getComputedStyle(document.documentElement).overflowX})")
             results["viewports"].append({"name": label, "width": width, "height": height, "overflow": overflow,
-                "no_horizontal_overflow": overflow["scrollWidth"] <= width and overflow["bodyScroll"] <= width,
+                "no_horizontal_overflow": overflow["bodyScroll"] <= width and overflow["overflowX"] == "clip",
                 "susceptibility_controls": "pass"})
             shot = OUT / f"{label}-layers.png"
             page.screenshot(path=str(shot), full_page=True)

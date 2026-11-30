@@ -5,6 +5,7 @@
 - Python 3.10 or newer and the packages in `requirements.txt`.
 - `static/data/` in the build artifact (including all three susceptibility PNGs, the manifest, boundary, OSM roads, road exposure, historic inventory, blackspot corridor GeoJSON and source inventory).
 - No GIS desktop software, GDAL, Rasterio or source GeoTIFFs are needed at runtime. Those are only needed to rebuild overlays.
+- The PWA manifest, icons, service worker and offline page are committed static assets. They need no extra Render environment variables, paid add-ons or external cache service.
 - An HTTPS-capable production WSGI host. OpenStreetMap tile access is an external browser dependency; Nominatim search is optional and can be rate-limited.
 
 ## Production start command
@@ -51,6 +52,12 @@ git lfs ls-files
 From the app checkout, run `python -m pip install -r requirements-raster-build.txt`, then `python scripts/build_susceptibility_overlays.py --gis-root ../Safeyatra-chamoli`. The builder validates the AHP source files, checks raster values, applies the project GADM boundary/NoData mask, and reprojects to Leaflet's EPSG:3857 display grid. Do not copy source TIFFs into the Member 3 application repository.
 
 The verified Kasba Ghat blackspot corridor is committed in `static/data/accident_risk.geojson`. To regenerate it from the app's current OSM roads, install app dependencies and run `python scripts/build_blackspot_geojson.py`. It references the official PWD chainage 17.000–17.750 km along the Nandprayag–Ghat OSM route; the line is approximate, not a surveyed PWD centerline. Sanaga Bend/Rangtoli remains unplotted because the PWD GIS coordinate is the placeholder 30,79. No GIS desktop installation or write to the team repository is required.
+
+## PWA publication and smoke checks
+
+The existing Render service remains configured for `main` and HTTPS. Merging a validated change into `main` triggers the existing service deployment; the PWA requires no new secret or environment variable and no paid resource. The manifest, app icons, worker endpoint `/sw.js`, and offline fallback are part of the same Flask build. Leaflet's JS/CSS are locally served so the cached app can initialize without a CDN. OpenStreetMap tiles intentionally remain network-only.
+
+After Render reports the deployment healthy, verify `https://safeyatra-chamoli.onrender.com/`, `/static/manifest.webmanifest`, `/sw.js`, `/static/icons/icon-192.png`, `/static/icons/icon-512.png`, and `/healthz`. Install prompts are browser-owned and appear only in supported browsers; for iPhone/iPad Safari use **Share → Add to Home Screen**. The worker update check may prompt once before activating new app assets. Test with DevTools Application → Manifest/Service Workers and enable Offline to confirm the shell/public-data behavior; new route/search requests require internet. Do not use a bulk tile downloader or include OSM tiles in the service-worker cache. The local PWA browser and API tests are documented in `PWA_TEST_REPORT.md`.
 
 ## Verification after deployment
 
