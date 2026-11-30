@@ -226,3 +226,34 @@ Runtime now requires `pyproj>=3.6` for metre-based route-to-corridor proximity c
 PostgreSQL persistence has been implemented on branch `codex/supabase-postgresql` for account profiles, saved places, server-verified saved routes and search history. Alembic revisions provide schema, RLS policies and a least-privilege runtime role. Local SQLite migration/auth tests pass (19/19 total project tests), and Playwright passed desktop/tablet/mobile (1440×1000, 768×1024, 390×844) with the GIS layers, route comparison, analytics and Kasba Ghat warning exercised. Evidence: [`DATABASE_TEST_REPORT.md`](DATABASE_TEST_REPORT.md) and [`screenshots/final/`](screenshots/final/).
 
 PostgreSQL and Render verification is documented in `DATABASE_TEST_REPORT.md`. The live Supabase schema and restricted app role passed inspection, account records persisted through login and a full application redeployment, and public GIS/ML/routing and browser regressions passed. This report is chronological; the 2026-11-29 database integration section supersedes earlier pending-hosting language above. A later environment-cleanup deployment remains pending its final Live/login check.
+
+## Final deployment and route-switching verification — 2026-11-30
+
+PR #4 merged to `main` as `00c680f2ebdf3493a8eca84d68ad9f8926cff482`. Render reported that revision Live at the existing Free service; the service owner confirmed updating the start command to one Gunicorn worker, two threads and a 90-second timeout. The public URL remains unchanged. A fresh public `/healthz` request returned HTTP 200.
+
+### Public routes and browser checks
+
+Playwright ran against the public HTTPS application. All six requested pairs returned HTTP 200:
+
+| Pair | Shortest | Distinct candidate |
+|---|---:|---:|
+| Gopeshwar → Auli Hill Station | 72.28 km | No distinct candidate |
+| Pokhari → Karnaprayag | 44.07 km | 48.45 km |
+| Joshimath → Chamoli | 49.87 km | No distinct candidate |
+| Karnaprayag → Gairsain | 50.16 km | 50.77 km |
+| Chamoli → Gopeshwar | 10.85 km | 11.90 km |
+| Nandprayag → Nandanagar | 19.58 km | 37.30 km |
+
+On the public Pokhari → Karnaprayag route, the shortest and lower-exposure candidate were selectable by route card and map line. Distances, selected exposure indexes (70.9 and 66.7), 100% exposure coverage, warnings and saved-route selection followed the active route. Selecting the cached candidate generated zero additional route requests. Desktop 1440 px and mobile 390 px emulation had no page errors or horizontal overflow. These are emulated browser checks, not physical-device tests.
+
+All tested public GIS/ML endpoints returned HTTP 200: boundary, roads (1,203 features), road exposure (5,948), historical landslide inventory (62 polygons), accident layer (one approximate Kasba Ghat corridor), combined-risk explanation, statistics, analytics, susceptibility manifest, AHP classes, RF classes/probability, app manifest, service worker and health. Combined risk remains unavailable as a score because road-linked accident counts and geocoded crash data are not supplied; the landslide exposure layer remains available.
+
+Actual public screenshots and machine-readable results are in `screenshots/routing/public/` and `reports/public-deployment-verification-2026-11-30.json`.
+
+### PostgreSQL probe and account boundary
+
+A guest check returned HTTP 200. A login lookup using a deliberately nonexistent `.invalid` identity returned the standard HTTP 401 invalid-credentials response, not a database error. It created, changed or deleted no account. This confirms the login lookup could query its backing database but does not independently verify a real user's authentication, saved account data, or persistence after this deployment. The prior live account round-trip and persistence checks remain described in `DATABASE_TEST_REPORT.md`. No user credentials were available or used for this final read-only probe.
+
+### Memory results and remaining production limitation
+
+The 47.9% peak reduction (414.1 → 215.9 MiB) is from the same local Windows RSS profile before and after optimization; it is not Render telemetry. The earlier Render dashboard recorded four OOM events over the Free service's 512 MB limit before the optimized application deployment. Render Free's memory graph and shell were unavailable in the current verification session. The current app-log memory samples and whether any new OOM event occurred after the owner changed the start command could not be independently checked. This report does not claim production memory is below target or that OOM restarts are permanently resolved.

@@ -1,0 +1,193 @@
+{
+  "verification_date": "2026-11-30",
+  "application_merge_commit": "00c680f2ebdf3493a8eca84d68ad9f8926cff482",
+  "render_url": "https://safeyatra-chamoli.onrender.com",
+  "render_plan": "Free",
+  "deployment": {
+    "commit": "00c680f2ebdf3493a8eca84d68ad9f8926cff482",
+    "state": "Render reported Live; owner confirmed start command is 1 worker, 2 threads, 90-second timeout",
+    "healthz_http": 200
+  },
+  "public_routes": [
+    {
+      "source": "Gopeshwar",
+      "destination": "Auli Hill Station",
+      "route_types": [
+        "shortest"
+      ],
+      "shortest_display": "72.28 km",
+      "alternative_display": null,
+      "route_api_status": 200
+    },
+    {
+      "source": "Pokhari",
+      "destination": "Karnaprayag",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "44.07 km",
+      "alternative_display": "48.45 km",
+      "route_api_status": 200
+    },
+    {
+      "source": "Joshimath",
+      "destination": "Chamoli",
+      "route_types": [
+        "shortest"
+      ],
+      "shortest_display": "49.87 km",
+      "alternative_display": null,
+      "route_api_status": 200
+    },
+    {
+      "source": "Karnaprayag",
+      "destination": "Gairsain",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "50.16 km",
+      "alternative_display": "50.77 km",
+      "route_api_status": 200
+    },
+    {
+      "source": "Chamoli",
+      "destination": "Gopeshwar",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "10.85 km",
+      "alternative_display": "11.9 km",
+      "route_api_status": 200
+    },
+    {
+      "source": "Nandprayag",
+      "destination": "Nandanagar",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "19.58 km",
+      "alternative_display": "37.3 km",
+      "route_api_status": 200
+    }
+  ],
+  "route_switching": {
+    "card_selection": "passed",
+    "polyline_selection": "passed",
+    "selected_distance_matches": "passed",
+    "saved_route_matches_selection": "passed",
+    "extra_api_requests_on_selection": 0,
+    "shortest_exposure_index": 70.9,
+    "alternative_exposure_index": 66.7,
+    "shortest_coverage_pct": 100,
+    "alternative_coverage_pct": 100,
+    "shortest_warnings": [
+      "Elevated mapped landslide exposure index (70.9/100). This is not a probability forecast."
+    ],
+    "alternative_warnings": [
+      "Elevated mapped landslide exposure index (66.7/100). This is not a probability forecast."
+    ]
+  },
+  "desktop_and_mobile_browser_emulation": {
+    "desktop_width": 1440,
+    "mobile_width": 390,
+    "mobile_route_card_switch": "passed",
+    "no_horizontal_overflow": true,
+    "console_errors": [],
+    "physical_device_tested": false
+  },
+  "public_endpoints": {
+    "/healthz": {
+      "http": 200
+    },
+    "/api/boundary": {
+      "http": 200
+    },
+    "/api/roads": {
+      "http": 200,
+      "features": 1203
+    },
+    "/api/road-exposure": {
+      "http": 200,
+      "features": 5948
+    },
+    "/api/landslide": {
+      "http": 200,
+      "features": 62
+    },
+    "/api/accidents": {
+      "http": 200,
+      "features": 1,
+      "mapped_blackspot": "Kasba Ghat approximate official chainage corridor"
+    },
+    "/api/combined-risk": {
+      "http": 200,
+      "status": "unavailable",
+      "features": 0,
+      "reason": "No road-linked accident counts or geocoded crashes; landslide exposure remains available."
+    },
+    "/api/analytics": {
+      "http": 200
+    },
+    "/api/statistics": {
+      "http": 200
+    },
+    "/static/data/susceptibility_rasters.json": {
+      "http": 200,
+      "layers": [
+        "AHP classes",
+        "Random Forest classes",
+        "Random Forest probability",
+        "Member 1 class-raster validation"
+      ]
+    },
+    "/static/data/ahp_susceptibility_classes.png": {
+      "http": 200
+    },
+    "/static/data/rf_susceptibility_classes.png": {
+      "http": 200
+    },
+    "/static/data/rf_susceptibility_probability.png": {
+      "http": 200,
+      "bytes": 14725259
+    },
+    "/static/manifest.webmanifest": {
+      "http": 200
+    },
+    "/sw.js": {
+      "http": 200
+    }
+  },
+  "database_probe": {
+    "guest_session_http": 200,
+    "nonexistent_invalid_domain_login_http": 401,
+    "result": "Expected generic invalid credentials; database lookup did not return a storage error. No account was created, modified or deleted.",
+    "limitation": "This does not independently verify an existing user password or account record persistence through this deployment."
+  },
+  "local_memory_profile_mib": {
+    "startup_baseline": 227.0,
+    "startup_optimized": 183.9,
+    "startup_reduction_percent": 19.0,
+    "peak_baseline": 414.1,
+    "peak_optimized": 215.9,
+    "peak_reduction_mib": 198.2,
+    "peak_reduction_percent": 47.9,
+    "final_baseline": 338.9,
+    "final_optimized": 193.0,
+    "note": "Windows local RSS profile; not Render telemetry."
+  },
+  "production_memory": {
+    "numeric_rss_or_cgroup_sample": null,
+    "new_oom_status": "Not independently checked; current Render app logs not retrievable in this verification session. Prior dashboard events were before the optimized deploy and exceeded 512 MB.",
+    "plan_limit_mb": 512
+  },
+  "screenshots": [
+    "screenshots/routing/public/public-pokhari-shortest.png",
+    "screenshots/routing/public/public-pokhari-alternative.png",
+    "screenshots/routing/public/public-mobile-alternative.png"
+  ],
+  "all_route_and_public_layer_checks_passed": true
+}

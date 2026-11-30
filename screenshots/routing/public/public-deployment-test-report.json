@@ -1,0 +1,104 @@
+{
+  "base_url": "https://safeyatra-chamoli.onrender.com",
+  "routes": [
+    {
+      "source": "Gopeshwar",
+      "destination": "Auli Hill Station",
+      "route_types": [
+        "shortest"
+      ],
+      "shortest_display": "72.28 km",
+      "alternative_display": null,
+      "route_api_status": 200
+    },
+    {
+      "source": "Pokhari",
+      "destination": "Karnaprayag",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "44.07 km",
+      "alternative_display": "48.45 km",
+      "route_api_status": 200
+    },
+    {
+      "source": "Joshimath",
+      "destination": "Chamoli",
+      "route_types": [
+        "shortest"
+      ],
+      "shortest_display": "49.87 km",
+      "alternative_display": null,
+      "route_api_status": 200
+    },
+    {
+      "source": "Karnaprayag",
+      "destination": "Gairsain",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "50.16 km",
+      "alternative_display": "50.77 km",
+      "route_api_status": 200
+    },
+    {
+      "source": "Chamoli",
+      "destination": "Gopeshwar",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "10.85 km",
+      "alternative_display": "11.9 km",
+      "route_api_status": 200
+    },
+    {
+      "source": "Nandprayag",
+      "destination": "Nandanagar",
+      "route_types": [
+        "shortest",
+        "alternative"
+      ],
+      "shortest_display": "19.58 km",
+      "alternative_display": "37.3 km",
+      "route_api_status": 200
+    }
+  ],
+  "console_errors": [],
+  "physical_device_tested": false,
+  "home_status": 200,
+  "route_switching": {
+    "card_selection": "passed",
+    "polyline_selection": "passed",
+    "selected_distance_matches": "passed",
+    "saved_route_matches_selection": "passed",
+    "extra_api_requests_on_selection": 0,
+    "shortest_exposure_index": 70.9,
+    "alternative_exposure_index": 66.7,
+    "shortest_coverage_pct": 100,
+    "alternative_coverage_pct": 100,
+    "shortest_warnings": [
+      "Elevated mapped landslide exposure index (70.9/100). This is not a probability forecast."
+    ],
+    "alternative_warnings": [
+      "Elevated mapped landslide exposure index (66.7/100). This is not a probability forecast."
+    ]
+  },
+  "mobile_browser_emulation": {
+    "viewport_width": 390,
+    "route_card_switch": "passed",
+    "no_horizontal_overflow": true
+  },
+  "route_api_response_statuses": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+  ],
+  "all_passed": true
+}

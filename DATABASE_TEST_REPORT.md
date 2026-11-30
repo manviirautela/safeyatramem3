@@ -34,6 +34,12 @@ The schema is migrated on the existing SafeYatra Supabase project. PR #2 merged 
 
 The existing Free Supabase project is migrated and the runtime role was verified over TLS. The latest GIS/ML verification passed **67 checks**, including raster values/alignment/transparency, 5,948 exposure segments, route topology and unknown-exposure handling, and supplied analytics. Public Playwright checks passed on desktop, tablet and mobile, including all interactive raster layers, route comparison, accident blackspot and analytics. No paid plan is used.
 
+## Non-mutating production database probe — 2026-11-30
+
+After the routing/memory deployment, `GET /api/auth/me` returned HTTP 200 for a guest session. A login lookup using a deliberately nonexistent `.invalid` identity returned the application's normal HTTP 401 `Invalid email or password` response, not a database availability error. This confirms the public login lookup reached the PostgreSQL-backed query path. The probe did not create an account or change any records.
+
+This is not a real-account login or persistence test. No existing account credentials were supplied for this final verification, and no new production QA account was created. The prior account round-trip/persistence evidence above is retained as historical testing; it was not repeated against the current deployment. Render Free memory/OOM application logs were not retrievable in this verification session.
+
 
 ## Credential handling
 
