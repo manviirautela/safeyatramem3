@@ -10,7 +10,7 @@ It is a project decision-support demonstration. It does not provide live road co
 
 - Chamoli-only coordinate validation against Member 1's GADM 4.1 reference boundary.
 - Local place search for the project's Chamoli settlement directory, including Joshimath/Jyotirmath, Narayanbagar, Dewal, Ghat/Nandanagar, and Tapovan/Tapoban aliases. Matching points are boundary checked. Other place searches can use the external OSM Nominatim service when it is reachable.
-- Distance-shortest road routing and a distinct alternative where the mapped graph supports one. Route geometries follow connected OSM edge geometry; endpoints report their snap distances.
+- Distance-shortest road routing and a graph-derived alternative where one exists. Both paths remain visible; selected paths are highlighted, map lines and route cards switch selection, route metrics/warnings follow the selection, and saved routes use the active path. Changing either endpoint or the exposure preference invalidates and recalculates once both endpoints are valid.
 - Member 2's 5,948 road exposure features with the original exposure class, segment attributes, popup data, and separate layer toggle.
 - Three independent susceptibility overlays: Member 1 AHP class map, Member 2 Random Forest five-class map, and Member 2 RF probability map. Each has its own legend, visibility toggle, and opacity slider.
 - Member 1's 62 historical landslide inventory polygons, displayed with supplied survey attributes. These inventory records are not assigned fabricated route risk scores.
@@ -186,6 +186,20 @@ The builder verifies that Member 1's final AHP map and class raster are pixel-id
 - Route 1 minimizes distance. The distinct candidate route uses edge cost `distance × [1 + 3λ × (mapped exposure index / 100)]`, where λ ranges from 0 to 1.5. A route is called a **Lower Exposure Candidate** only when it is genuinely distinct, has complete exposure coverage on both paths, and has a lower measured index. Otherwise it is labeled an alternative, or no second route is shown when the road graph has no suitable path.
 - No travel time is estimated because the supplied network has no verified speeds or live traffic values. Snapping to the closest graph node can move the route endpoints; the UI reports snap distance.
 
+### Routing memory and request handling
+
+The route graph retains only the attributes needed for routing, and its coordinates are shared with a compact NumPy-backed `cKDTree`. The application no longer keeps a second clipped roads GeoJSON object or a cached Python object graph of the 5,948 exposure features. The road map endpoint builds its response on demand; the exposure endpoint serves the already clipped static GeoJSON directly. Risk edge weights are pure per-request functions, so a request never rewrites shared graph edges or copies the 76k-node NetworkX graph. Bidirectional Dijkstra is used for shortest and candidate searches. One route search at a time is admitted per worker; an overlapping request receives a retryable 503 response, and the browser retries a bounded number of times. Geocoding caches are capped at 128 entries each.
+
+Local Windows working-set profile (MiB; not Render telemetry), measured with the same sampler on baseline commit `d8ff942` and the optimized code over 12 sequential route requests followed by two synchronized requests:
+
+| Measurement | Baseline | Optimized | Change |
+| --- | ---: | ---: | ---: |
+| Startup RSS | 227.0 | 183.9 | −43.1 (−19.0%) |
+| Peak RSS during profile | 414.1 | 215.9 | −198.2 (−47.9%) |
+| Final RSS after profile | 338.9 | 193.0 | −145.9 |
+
+The old baseline admitted both synchronized route searches (HTTP 200/200); the optimized worker returned 200/503, keeping one graph search active. These are local Windows measurements, not Render production metrics. Details: [`reports/route-memory-profile.json`](reports/route-memory-profile.json), [`reports/route-memory-baseline.json`](reports/route-memory-baseline.json), and [`ROUTING_MEMORY_REPORT.md`](ROUTING_MEMORY_REPORT.md).
+
 ### Route examples for demonstrations
 
 The six rows below were re-run against the current road graph. The test verified both route geometries follow graph edges and that shortest and candidate routes each have 100% measured landslide-exposure coverage. The index is a mapped landslide-exposure index, not accident risk or a safety probability. Use **candidate** wording in a presentation.
@@ -214,7 +228,9 @@ With a separate, hydrated GIS checkout available beside this repository:
 ```bash
 python scripts/run_final_verification.py --gis-root ../Safeyatra-chamoli
 python scripts/run_extended_route_audit.py
-python -m unittest discover -s tests -v
+python -m pytest tests -q
+python scripts/test_route_switching.py
+python scripts/profile_route_memory.py
 ```
 
 The first script audits source GeoTIFF metadata and hashes, displayed-raster pixel agreement, boundary clipping, all 5,948 segment IDs and class counts, the historical inventory, Flask APIs and 15 specified Chamoli routes. It checks that route polylines consist of real connected graph edges and independently recalculates distance-weighted route exposure and coverage. The extended audit checks 30 more pairs, including route alternatives. The unit tests cover production configuration, readiness, search validation, sessions, PostgreSQL-backed account flows (using an isolated SQLite test database locally) and risk-weighted routing. The first script needs a separate GIS checkout; the other two use committed app data. OSRM comparison runs only when the service is available. See `FINAL_TEST_REPORT.md` and `DATABASE_TEST_REPORT.md` for results.
@@ -226,7 +242,7 @@ python -m unittest discover -s tests -v
 python -m alembic upgrade head
 ```
 
-The merged PWA build passed **22 unit/API tests**, **18 public PWA browser checks**, and the desktop/tablet/mobile GIS/routing/blackspot browser regression. Public checks verified `/healthz`, manifest/icons, root-scoped service worker, all raster/GIS APIs, the 5,948 road exposure data, route results, offline behavior and mocked Chamoli geolocation. The live PostgreSQL login lookup returned the expected invalid-credentials response for a nonexistent `.invalid` test identity; no user was created. See [`PWA_TEST_REPORT.md`](PWA_TEST_REPORT.md) and [`screenshots/pwa/public-deployment-smoke.json`](screenshots/pwa/public-deployment-smoke.json) for exact results. These browser runs used emulation and mocked coordinates; no physical device installation was tested.
+The SafeYatra routing/memory optimization passes **27 local unit/API tests** (including all six requested routes, immutable graph weights, concurrent-request gating and the GIS API dataset counts) and Playwright route-switching tests at desktop/tablet/mobile viewports. Tests captured the Pokhari → Karnaprayag shortest and lower-exposure candidate screens, switched by card and map line, verified saved-route selection, exercised rapid endpoint changes and A/B swap, and reported no browser JavaScript errors or horizontal overflow. The six route results and screenshots are in [`screenshots/routing/route-switching-browser-report.json`](screenshots/routing/route-switching-browser-report.json). The existing PWA build passed **18 public browser checks** documented in [`PWA_TEST_REPORT.md`](PWA_TEST_REPORT.md); that prior public run used browser emulation and mocked location, not physical devices. The current routing changes have not been verified on Render yet.
 
 ## HTTP API
 
@@ -245,7 +261,7 @@ Account endpoints are `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout`,
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for production serving, configuration, operational checks and limitations.
 
-The public Render deployment is live at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com) on the free Python web-service plan. The Blueprint tracks `main`, uses `pip install -r requirements.txt`, and starts Gunicorn with one worker and four threads. Its health check is `/healthz`; `SECRET_KEY` is generated by Render, with `APP_ENV=production` and `COOKIE_SECURE=true`. The merged PWA build was verified over HTTPS on 2026-11-30. Free instances sleep after inactivity and may take 50 seconds or more to wake.
+The public Render deployment is live at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com) on the free Python web-service plan. The Blueprint tracks `main`, uses `pip install -r requirements.txt`, and starts Gunicorn with one worker and two threads; graph searches are serialized per worker. Its health check is `/healthz`; `SECRET_KEY` is generated by Render, with `APP_ENV=production` and `COOKIE_SECURE=true`. The PWA build was previously verified over HTTPS on 2026-11-30. The current routing/memory changes are awaiting production deployment and Render memory verification. Free instances sleep after inactivity and may take 50 seconds or more to wake.
 
 ## Browser screenshots
 

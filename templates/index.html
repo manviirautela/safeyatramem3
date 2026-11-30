@@ -195,6 +195,10 @@
           <i class="fa-solid fa-triangle-exclamation"></i>
           <span id="boundaryWarningText"></span>
         </div>
+        <div class="route-feedback hidden" id="routeFeedback" role="status" aria-live="polite"></div>
+        <button class="secondary-btn route-retry-btn hidden" id="btnRetryRoute" type="button">
+          <i class="fa-solid fa-rotate-right"></i> Retry route calculation
+        </button>
       </div>
 
       <!-- Route Alternatives Comparison Container -->
@@ -207,7 +211,7 @@
         <h3 class="section-micro-heading">Route Alternatives</h3>
 
         <!-- Card: Route 1 - Primary Highway Route -->
-        <div class="route-card shortest-route-card active-route" id="cardRouteShortest" data-route-type="shortest">
+        <div class="route-card shortest-route-card active-route" id="cardRouteShortest" data-route-type="shortest" role="button" tabindex="0" aria-pressed="true">
           <div class="route-card-header">
             <div class="route-badge shortest-badge" id="resShortestTitle">Route 1 · Primary Road Corridor</div>
             <span class="route-color-stripe shortest-stripe" title="Rendered in solid prominent blue"></span>
@@ -226,7 +230,7 @@
         </div>
 
         <!-- Card: Route 2 - Alternative Route (Shown only when genuine alternative corridor exists) -->
-        <div class="route-card safest-route-card hidden" id="cardRouteSafest" data-route-type="alternative">
+        <div class="route-card safest-route-card hidden" id="cardRouteSafest" data-route-type="alternative" role="button" tabindex="0" aria-pressed="false">
           <div class="route-card-header">
             <div class="route-badge safest-badge" id="resSafestTitle" style="color:#5f6368;">
               <i class="fa-solid fa-code-fork"></i> Route 2 · Alternative Route

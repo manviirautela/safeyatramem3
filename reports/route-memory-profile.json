@@ -1,0 +1,46 @@
+{
+  "measured_at_utc": "2026-11-30T14:35:17.118726+00:00",
+  "measurement": "local process resident working set (MiB); not Render production telemetry",
+  "platform": "win32",
+  "startup_seconds": 17.95,
+  "startup_rss_mib": 183.9,
+  "peak_rss_mib": 215.9,
+  "final_rss_mib": 193.0,
+  "graph_nodes": 76125,
+  "graph_edges": 76149,
+  "retained_clipped_road_feature_cache": false,
+  "request_weight_mutation_fields_present": false,
+  "sequential_route_requests": 12,
+  "sequential_route_http_statuses": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+  ],
+  "controlled_parallel_route_http_statuses": [
+    503,
+    200
+  ],
+  "comparison": {
+    "baseline_commit": "d8ff94270930ff70d2a0d6b244c5f1c753c10152",
+    "method": "Same Windows RSS sampler, 12 sequential route requests, then two synchronized requests.",
+    "baseline_startup_rss_mib": 227.0,
+    "optimized_startup_rss_mib": 183.9,
+    "startup_reduction_mib": 43.1,
+    "startup_reduction_percent": 19.0,
+    "baseline_peak_rss_mib": 414.1,
+    "optimized_peak_rss_mib": 215.9,
+    "peak_reduction_mib": 198.2,
+    "peak_reduction_percent": 47.9,
+    "baseline_final_rss_mib": 338.9,
+    "optimized_final_rss_mib": 193.0
+  }
+}

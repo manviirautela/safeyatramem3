@@ -22,12 +22,20 @@ const RouteManager = {
   // Layer instances on map
   sourceMarker: null,
   destMarker: null,
-  activeRouteLayer: null, // Single active route layer on map (prevents overlapping/branching duplicates)
+  routeLayers: {},
+  activeRouteLayer: null,
   
   // Route data response cache
   cachedRoutes: null,
   saveContext: null,
-  activeRouteType: "shortest"
+  activeRouteType: "shortest",
+  responseKey: null,
+  requestKey: null,
+  requestController: null,
+  requestSequence: 0,
+  autoCalculateTimer: null,
+  suspendAutoCalculate: false,
+  busyRetryCount: 0
 };
 
 let sourceDebounceTimer = null;
@@ -63,10 +71,13 @@ function initRouteManager() {
   const display = document.getElementById("lambdaValDisplay");
   slider.addEventListener("input", (e) => {
     display.textContent = e.target.value;
+    invalidateRouteResults();
+    scheduleRouteCalculation();
   });
 
   // Calculate Routes Button
   document.getElementById("btnCalculateRoutes").addEventListener("click", calculateRoutes);
+  document.getElementById("btnRetryRoute").addEventListener("click", calculateRoutes);
 
   // Clear Route Button
   document.getElementById("btnClearRoute").addEventListener("click", resetRouteFinder);
@@ -113,6 +124,14 @@ function initRouteManager() {
   // Route Alternative Selection Click Events
   document.getElementById("cardRouteShortest").addEventListener("click", () => switchActiveRoute("shortest"));
   document.getElementById("cardRouteSafest").addEventListener("click", () => switchActiveRoute("alternative"));
+  [["cardRouteShortest", "shortest"], ["cardRouteSafest", "alternative"]].forEach(([id, type]) => {
+    document.getElementById(id).addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        switchActiveRoute(type);
+      }
+    });
+  });
 
   // Detail Card Action Buttons (from search place card)
   document.getElementById("btnDirectionsToHere").addEventListener("click", () => {
@@ -139,6 +158,10 @@ function setupWaypointAutocomplete(target) {
   // Typing listener
   input.addEventListener("input", (e) => {
     const val = e.target.value.trim();
+    const selected = isSource ? RouteManager.sourceCoords : RouteManager.destCoords;
+    if (selected && val !== selected.label) {
+      clearWaypointCoordinate(target);
+    }
     if (val.length > 0) {
       clearBtn.classList.remove("hidden");
     } else {
@@ -287,6 +310,9 @@ function setCoordinate(target, lat, lon, label, meta) {
   const inputId = isSource ? "routeSourceInput" : "routeDestInput";
   const clearBtnId = isSource ? "btnClearSource" : "btnClearDest";
 
+  const prior = isSource ? RouteManager.sourceCoords : RouteManager.destCoords;
+  const changed = !prior || prior.lat !== lat || prior.lon !== lon || prior.label !== label;
+  if (changed) invalidateRouteResults();
   document.getElementById(inputId).value = label;
   document.getElementById(clearBtnId).classList.remove("hidden");
 
@@ -345,6 +371,50 @@ function setCoordinate(target, lat, lon, label, meta) {
     }).bindPopup(popupContent).addTo(map);
     RouteManager.destMarker.openPopup();
   }
+  if (changed && !RouteManager.suspendAutoCalculate) scheduleRouteCalculation();
+}
+
+function clearWaypointCoordinate(target) {
+  const map = window.SafeYatraMap.gMap();
+  const isSource = target === "source";
+  if (isSource) {
+    RouteManager.sourceCoords = null;
+    if (RouteManager.sourceMarker) map.removeLayer(RouteManager.sourceMarker);
+    RouteManager.sourceMarker = null;
+  } else {
+    RouteManager.destCoords = null;
+    if (RouteManager.destMarker) map.removeLayer(RouteManager.destMarker);
+    RouteManager.destMarker = null;
+  }
+  invalidateRouteResults();
+}
+
+function invalidateRouteResults() {
+  clearTimeout(RouteManager.autoCalculateTimer);
+  RouteManager.requestSequence += 1;
+  RouteManager.requestController?.abort();
+  RouteManager.requestController = null;
+  RouteManager.requestKey = null;
+  RouteManager.responseKey = null;
+  RouteManager.cachedRoutes = null;
+  RouteManager.saveContext = null;
+  const map = window.SafeYatraMap.gMap();
+  Object.values(RouteManager.routeLayers).forEach(layer => map.removeLayer(layer));
+  RouteManager.routeLayers = {};
+  RouteManager.activeRouteLayer = null;
+  document.getElementById("routeResultsContainer").classList.add("hidden");
+  document.getElementById("boundaryWarningBanner").classList.add("hidden");
+  const calculateButton = document.getElementById("btnCalculateRoutes");
+  calculateButton.disabled = false;
+  calculateButton.innerHTML = `<i class="fa-solid fa-route"></i> Calculate Route`;
+  setRouteFeedback("", "info", false);
+}
+
+function scheduleRouteCalculation(delay = 350) {
+  if (RouteManager.suspendAutoCalculate) return;
+  clearTimeout(RouteManager.autoCalculateTimer);
+  if (!RouteManager.sourceCoords || !RouteManager.destCoords) return;
+  RouteManager.autoCalculateTimer = setTimeout(() => calculateRoutes(), delay);
 }
 
 function resetWaypoint(target) {
@@ -370,13 +440,7 @@ function resetWaypoint(target) {
     }
   }
 
-  // Clear route polylines completely if either waypoint is missing
-  if (RouteManager.activeRouteLayer) {
-    map.removeLayer(RouteManager.activeRouteLayer);
-    RouteManager.activeRouteLayer = null;
-  }
-  RouteManager.cachedRoutes = null;
-  document.getElementById("routeResultsContainer").classList.add("hidden");
+  invalidateRouteResults();
 }
 
 function swapSourceDest() {
@@ -386,11 +450,11 @@ function swapSourceDest() {
   const dstLabel = document.getElementById("routeDestInput").value;
 
   if (src && dst) {
+    RouteManager.suspendAutoCalculate = true;
     setCoordinate("source", dst.lat, dst.lon, dstLabel, dst.meta);
     setCoordinate("dest", src.lat, src.lon, srcLabel, src.meta);
-    if (RouteManager.cachedRoutes) {
-      calculateRoutes();
-    }
+    RouteManager.suspendAutoCalculate = false;
+    scheduleRouteCalculation(0);
   } else if (src && !dst) {
     setCoordinate("dest", src.lat, src.lon, srcLabel, src.meta);
     resetWaypoint("source");
@@ -402,96 +466,133 @@ function swapSourceDest() {
 
 async function calculateRoutes() {
   if (!RouteManager.sourceCoords || !RouteManager.destCoords) {
-    alert("Please provide both a Starting Point and a Destination in Chamoli District.");
+    setRouteFeedback("Choose a valid starting point and destination in Chamoli District.", "warning", false);
     return;
   }
 
   const btn = document.getElementById("btnCalculateRoutes");
+  const lambdaVal = parseFloat(document.getElementById("routeLambdaSlider").value) || 0.5;
+  const payload = {
+    source_lat: RouteManager.sourceCoords.lat,
+    source_lon: RouteManager.sourceCoords.lon,
+    dest_lat: RouteManager.destCoords.lat,
+    dest_lon: RouteManager.destCoords.lon,
+    source_label: document.getElementById("routeSourceInput").value.trim(),
+    destination_label: document.getElementById("routeDestInput").value.trim(),
+    lambda: lambdaVal
+  };
+  const key = JSON.stringify(payload);
+  if (RouteManager.responseKey === key && RouteManager.cachedRoutes) {
+    switchActiveRoute(RouteManager.activeRouteType || "shortest");
+    return;
+  }
+  if (RouteManager.requestKey === key && RouteManager.requestController) return;
+
+  RouteManager.requestController?.abort("superseded");
+  const controller = new AbortController();
+  RouteManager.requestController = controller;
+  RouteManager.requestKey = key;
+  const sequence = ++RouteManager.requestSequence;
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort("timeout");
+  }, 60000);
   btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Calculating Route...`;
   btn.disabled = true;
-
-  const warnBanner = document.getElementById("boundaryWarningBanner");
-  const warnText = document.getElementById("boundaryWarningText");
-  warnBanner.classList.add("hidden");
-
-  const lambdaVal = parseFloat(document.getElementById("routeLambdaSlider").value) || 0.5;
+  document.getElementById("btnRetryRoute").classList.add("hidden");
+  setRouteFeedback("Calculating routes on the Chamoli road network…", "loading", true);
 
   try {
     const res = await fetch("/api/find-route", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        source_lat: RouteManager.sourceCoords.lat,
-        source_lon: RouteManager.sourceCoords.lon,
-        dest_lat: RouteManager.destCoords.lat,
-        dest_lon: RouteManager.destCoords.lon,
-        source_label: document.getElementById("routeSourceInput").value.trim(),
-        destination_label: document.getElementById("routeDestInput").value.trim(),
-        lambda: lambdaVal
-      })
+      body: JSON.stringify(payload),
+      signal: controller.signal
     });
-
-    const data = await res.json();
-    btn.innerHTML = `<i class="fa-solid fa-route"></i> Calculate Route`;
-    btn.disabled = false;
-
+    const data = await res.json().catch(() => ({}));
+    if (sequence !== RouteManager.requestSequence) return;
     if (!res.ok || data.status === "error" || data.status === "unavailable") {
-      alert(data.message || "No connected road path found between selected locations.");
+      const retryable = res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504 || data.code === "route_engine_busy";
+      const message = data.message || (res.status === 404
+        ? "No connected road path exists between these locations in the mapped Chamoli network."
+        : `The route service returned HTTP ${res.status}.`);
+      setRouteFeedback(message, retryable ? "warning" : "error", retryable);
+      if (data.code === "route_engine_busy" && RouteManager.busyRetryCount < 3) {
+        RouteManager.busyRetryCount += 1;
+        scheduleRouteCalculation(1200 * RouteManager.busyRetryCount);
+      }
       return;
-    }
-
-    // Display boundary warnings if any
-    const warnings = [...(data.boundary_warnings || []), ...(data.route_warnings || [])];
-    if (warnings.length > 0) {
-      warnText.textContent = warnings.join(" · ");
-      warnBanner.classList.remove("hidden");
     }
 
     RouteManager.cachedRoutes = data.routes;
     RouteManager.saveContext = data.save_context || null;
+    RouteManager.responseKey = key;
+    RouteManager.busyRetryCount = 0;
+    RouteManager.activeRouteType = "shortest";
+    setRouteFeedback("Route comparison updated.", "success", false);
     renderRouteAlternatives(data.routes);
     window.SafeYatraPWA?.rememberComparison(data.routes, {
-      source: document.getElementById("routeSourceInput").value.trim(),
-      destination: document.getElementById("routeDestInput").value.trim()
+      source: payload.source_label,
+      destination: payload.destination_label
     });
 
   } catch (err) {
-    btn.innerHTML = `<i class="fa-solid fa-route"></i> Calculate Route`;
-    btn.disabled = false;
+    if (sequence !== RouteManager.requestSequence) return;
+    if (err.name === "AbortError" && !timedOut) return;
     console.error("Route calculation error:", err);
-    alert(!navigator.onLine
-      ? "Route calculations require an internet connection. Previously loaded public information may still be available offline."
-      : "SafeYatra could not reach the route engine. The free hosting service may be waking after an idle period; wait a moment and retry.");
+    const message = !navigator.onLine
+      ? "You are offline. New route calculations need an internet connection."
+      : timedOut
+        ? "The route service took too long to respond. Render may be waking from an idle period; retry in a moment."
+        : "SafeYatra could not reach the route service. The free host may be waking or temporarily unavailable.";
+    setRouteFeedback(message, "error", true);
+  } finally {
+    clearTimeout(timeout);
+    if (sequence === RouteManager.requestSequence) {
+      RouteManager.requestController = null;
+      RouteManager.requestKey = null;
+      btn.innerHTML = `<i class="fa-solid fa-route"></i> Calculate Route`;
+      btn.disabled = false;
+    }
   }
 }
 
-/**
- * Renders ONLY the chosen route on the Leaflet map in one clear, prominent blue line.
- * Removes any previous layers completely before drawing, avoiding overlapping duplicate geometries.
- */
-function renderSelectedRouteOnMap(routeGeoJson) {
+function setRouteFeedback(message, kind = "info", showRetry = false) {
+  const box = document.getElementById("routeFeedback");
+  if (!box) return;
+  box.textContent = message;
+  box.className = `route-feedback route-feedback-${kind}${message ? "" : " hidden"}`;
+  box.setAttribute("role", kind === "error" ? "alert" : "status");
+  const retry = document.getElementById("btnRetryRoute");
+  if (retry) retry.classList.toggle("hidden", !showRetry);
+}
+
+/** Render each returned route candidate and keep its layer available for selection. */
+function renderRouteLayers(routes) {
   const map = window.SafeYatraMap.gMap();
+  Object.values(RouteManager.routeLayers).forEach(layer => map.removeLayer(layer));
+  RouteManager.routeLayers = {};
+  ["shortest", "alternative"].forEach(type => {
+    const feature = routes?.[type];
+    if (!feature?.geometry?.coordinates?.length) return;
+    RouteManager.routeLayers[type] = L.geoJSON(feature, {
+      style: () => routeStyle(type, type === RouteManager.activeRouteType),
+      onEachFeature: (_feature, layer) => layer.on("click", event => {
+        L.DomEvent.stopPropagation(event);
+        switchActiveRoute(type);
+      })
+    }).addTo(map);
+  });
+}
 
-  // 1. Remove any previous route layer completely
-  if (RouteManager.activeRouteLayer) {
-    map.removeLayer(RouteManager.activeRouteLayer);
-    RouteManager.activeRouteLayer = null;
-  }
-
-  if (!routeGeoJson) return;
-
-  // 2. Render only the selected route in one clear, prominent blue line
-  RouteManager.activeRouteLayer = L.geoJSON(routeGeoJson, {
-    style: {
-      color: "#1a73e8",
-      weight: 6,
-      opacity: 0.95,
-      lineCap: "round",
-      lineJoin: "round"
-    }
-  }).addTo(map);
-
-  map.fitBounds(RouteManager.activeRouteLayer.getBounds(), { padding: [50, 50] });
+function routeStyle(type, selected) {
+  const feature = RouteManager.cachedRoutes?.[type];
+  const name = feature?.properties?.route_name || "";
+  const color = type === "shortest" ? "#1a73e8"
+    : (/lower.*exposure/i.test(name) ? "#188038" : "#65758b");
+  return { color, weight: selected ? 7 : 4, opacity: selected ? 0.98 : 0.32,
+    lineCap: "round", lineJoin: "round", dashArray: type === "alternative" ? "8 5" : null };
 }
 
 function renderRouteAlternatives(routes) {
@@ -535,10 +636,18 @@ function renderRouteAlternatives(routes) {
 
   if (alternative) {
     const altP = alternative.properties;
+    const isLowerExposureCandidate = /lower.*exposure/i.test(altP.route_name || altP.label || "");
     cardAlternative.classList.remove("hidden");
     cardSingleCorridor.classList.add("hidden");
+    const alternativeStripe = cardAlternative.querySelector(".route-color-stripe");
+    if (alternativeStripe) {
+      alternativeStripe.style.background = isLowerExposureCandidate ? "#188038" : "#65758b";
+      alternativeStripe.title = isLowerExposureCandidate
+        ? "Lower mapped-exposure candidate route"
+        : "Alternative mapped road route";
+    }
 
-    document.getElementById("resSafestTitle").innerHTML = `<i class="fa-solid fa-code-fork"></i> ${altP.route_name || altP.label || "Route 2 · Alternative"}`;
+    document.getElementById("resSafestTitle").innerHTML = `<i class="fa-solid fa-code-fork"></i> ${escapeHtml(altP.route_name || altP.label || "Route 2 · Alternative")}`;
     document.getElementById("resSafestDist").textContent = `${altP.distance_km} km`;
     
     const isAltValidated = altP.snap_src_m <= 3500 && altP.snap_dst_m <= 3500 && (altP.road_connectivity?.includes("Verified") || false);
@@ -567,7 +676,7 @@ function renderRouteAlternatives(routes) {
     document.getElementById("corridorNoteText").textContent = routes.corridor_note || "This mountain section has a single primary road corridor. No viable secondary road alternative exists in this valley terrain.";
   }
 
-  // Render primary route by default (single prominent blue line)
+  renderRouteLayers(routes);
   switchActiveRoute("shortest");
 }
 
@@ -576,22 +685,43 @@ function switchActiveRoute(type) {
   const cardShortest = document.getElementById("cardRouteShortest");
   const cardSafest = document.getElementById("cardRouteSafest");
 
-  if (type === "shortest") {
+  if (type === "shortest" && RouteManager.cachedRoutes?.shortest) {
+    RouteManager.activeRouteType = type;
     cardShortest.classList.add("active-route");
     cardSafest.classList.remove("active-route");
-
-    // Render ONLY the primary route in prominent blue
-    if (RouteManager.cachedRoutes?.shortest) {
-      renderSelectedRouteOnMap(RouteManager.cachedRoutes.shortest);
-      renderSegmentsList(RouteManager.cachedRoutes.shortest.properties?.segments || []);
-    }
   } else if (type === "alternative" && RouteManager.cachedRoutes?.alternative) {
+    RouteManager.activeRouteType = type;
     cardSafest.classList.add("active-route");
     cardShortest.classList.remove("active-route");
+  } else {
+    return;
+  }
+  cardShortest.setAttribute("aria-pressed", String(RouteManager.activeRouteType === "shortest"));
+  cardSafest.setAttribute("aria-pressed", String(RouteManager.activeRouteType === "alternative"));
+  Object.entries(RouteManager.routeLayers).forEach(([key, layer]) => {
+    layer.setStyle(routeStyle(key, key === RouteManager.activeRouteType));
+    if (key === RouteManager.activeRouteType) layer.bringToFront();
+  });
+  const selectedFeature = RouteManager.cachedRoutes[RouteManager.activeRouteType];
+  RouteManager.activeRouteLayer = RouteManager.routeLayers[RouteManager.activeRouteType] || null;
+  renderSegmentsList(selectedFeature.properties?.segments || []);
+  updateSelectedRouteWarnings(selectedFeature);
+  if (RouteManager.activeRouteLayer?.getBounds().isValid()) {
+    window.SafeYatraMap.gMap().fitBounds(RouteManager.activeRouteLayer.getBounds(), { padding: [50, 50], maxZoom: 14 });
+  }
+}
 
-    // Render ONLY the alternative route separately in prominent blue
-    renderSelectedRouteOnMap(RouteManager.cachedRoutes.alternative);
-    renderSegmentsList(RouteManager.cachedRoutes.alternative.properties?.segments || []);
+function updateSelectedRouteWarnings(feature) {
+  const props = feature?.properties || {};
+  const warnings = props.route_warnings || [];
+  const box = document.getElementById("boundaryWarningBanner");
+  const text = document.getElementById("boundaryWarningText");
+  if (warnings.length) {
+    text.textContent = warnings.join(" · ");
+    box.classList.remove("hidden");
+  } else {
+    box.classList.add("hidden");
+    text.textContent = "";
   }
 }
 
@@ -619,14 +749,8 @@ function renderSegmentsList(segments) {
 function resetRouteFinder() {
   resetWaypoint("source");
   resetWaypoint("dest");
-  const map = window.SafeYatraMap.gMap();
-  if (RouteManager.activeRouteLayer) {
-    map.removeLayer(RouteManager.activeRouteLayer);
-    RouteManager.activeRouteLayer = null;
-  }
-  RouteManager.cachedRoutes = null;
+  invalidateRouteResults();
   RouteManager.saveContext = null;
-  document.getElementById("routeResultsContainer").classList.add("hidden");
   document.getElementById("boundaryWarningBanner").classList.add("hidden");
   cancelMapPicking();
 }
@@ -640,12 +764,21 @@ function getActiveRouteForSave() {
 
 function showSavedRoute(route) {
   if (!route?.route_geometry) return;
+  RouteManager.suspendAutoCalculate = true;
   setCoordinate("source", Number(route.source_lat), Number(route.source_lon), route.start_name);
   setCoordinate("dest", Number(route.destination_lat), Number(route.destination_lon), route.destination_name);
+  RouteManager.suspendAutoCalculate = false;
   RouteManager.cachedRoutes = null;
   RouteManager.saveContext = null;
   document.getElementById("routeResultsContainer").classList.add("hidden");
-  renderSelectedRouteOnMap({ type: "Feature", geometry: route.route_geometry, properties: {} });
+  const map = window.SafeYatraMap.gMap();
+  RouteManager.routeLayers.saved = L.geoJSON({ type: "Feature", geometry: route.route_geometry, properties: {} }, {
+    style: { color: "#1a73e8", weight: 7, opacity: 0.95 }
+  }).addTo(map);
+  RouteManager.activeRouteLayer = RouteManager.routeLayers.saved;
+  if (RouteManager.activeRouteLayer.getBounds().isValid()) {
+    map.fitBounds(RouteManager.activeRouteLayer.getBounds(), { padding: [50, 50], maxZoom: 14 });
+  }
   window.SafeYatraMain.openPanelTab("tab-directions");
 }
 
@@ -656,5 +789,22 @@ window.SafeYatraRoute = {
   resetRouteFinder,
   swapSourceDest,
   getActiveRouteForSave,
-  showSavedRoute
+  showSavedRoute,
+  getRouteState: () => ({
+    activeRouteType: RouteManager.activeRouteType,
+    routeTypes: Object.keys(RouteManager.routeLayers),
+    selectedRoute: (() => {
+      const props = RouteManager.cachedRoutes?.[RouteManager.activeRouteType]?.properties;
+      return props ? {
+        distance_km: props.distance_km,
+        risk_score: props.risk_score,
+        risk_coverage_pct: props.risk_coverage_pct,
+        route_warnings: props.route_warnings || []
+      } : null;
+    })(),
+    source: RouteManager.sourceCoords,
+    destination: RouteManager.destCoords,
+    responseKey: RouteManager.responseKey,
+    requestSequence: RouteManager.requestSequence
+  })
 };

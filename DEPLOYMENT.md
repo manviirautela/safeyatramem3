@@ -14,10 +14,10 @@ On a Linux Python web service, install Gunicorn with the application packages an
 
 ```bash
 python -m pip install -r requirements.txt gunicorn
-gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} app:app
+gunicorn --workers 1 --threads 2 --timeout 90 --bind 0.0.0.0:${PORT:-8000} app:app
 ```
 
-One worker is the conservative default: the app builds a 76k-node road graph and spatial index at startup and keeps them in memory. Startup takes several seconds. Additional workers each duplicate that memory. Configure the host's health check to request `/healthz` after startup.
+Keep one worker: each worker builds its own 76,125-node, 76,149-edge road graph and spatial index at startup. Two request threads leave room for non-routing requests while the per-worker route gate admits at most one graph search at a time. A competing route receives HTTP 503 with `Retry-After: 2`; the UI retries a bounded number of times. Request-specific risk weights do not mutate or copy the graph. On the local Windows profile, startup RSS was 183.9 MiB and peak RSS was 215.9 MiB over 12 route requests plus a synchronized pair; baseline was 227.0/414.1 MiB. These measurements do not represent Render's Linux runtime. Configure the host's health check to request `/healthz` after startup.
 
 `Procfile` provides the generic WSGI start command. The Render Blueprint in `render.yaml` tracks `main`; it provisions a free Python web service at [https://safeyatra-chamoli.onrender.com](https://safeyatra-chamoli.onrender.com), with generated `SECRET_KEY`, `APP_ENV=production`, secure HTTPS cookies and `/healthz` check. Render confirmed the latest `main` deployment live on 2026-11-29. The free instance sleeps when idle and can take 50 seconds or more to wake. Its 512 MB RAM and lack of persistent disk make this a public demonstration deployment, not durable account hosting. GIS data is committed under `static/data/`. Account records, saved places/routes and search history are stored in Supabase PostgreSQL when the database environment is configured. Supabase Free projects can pause after inactivity and do not include automatic backups; Render Free services also sleep. No paid hosting service is selected.
 

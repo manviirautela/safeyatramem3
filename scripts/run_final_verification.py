@@ -180,7 +180,7 @@ def run(gis_root: Path):
     # Road graph and per-edge exposure is joined to segment-level spatial match.
     def graph_check():
       G=webapp.ROAD_GRAPH; a.require(G is not None and G.number_of_edges()>70000,'road graph not built')
-      matched=sum(e.get('exposure_segment_id') is not None for *_,e in G.edges(data=True)); unknown=G.number_of_edges()-matched
+      matched=sum(e.get('risk_score') is not None for *_,e in G.edges(data=True)); unknown=G.number_of_edges()-matched
       a.require(matched>70000 and unknown>0,f'edge match/unknown counts {matched}/{unknown}')
       id_to_classes={}
       for f in exposure['features']:
@@ -191,13 +191,19 @@ def run(gis_root: Path):
     a.check('District-clipped network and per-edge exposure linkage',graph_check)
     def risk_cost_check():
       G=webapp.ROAD_GRAPH; webapp.update_road_graph_risks(G,0.5)
-      known=next((d for *_,d in G.edges(data=True) if d.get('risk_score') is not None),None)
-      unknown=next((d for *_,d in G.edges(data=True) if d.get('risk_score') is None),None)
+      known_pair=next(((u,v,d) for u,v,d in G.edges(data=True) if d.get('risk_score') is not None),None)
+      unknown_pair=next(((u,v,d) for u,v,d in G.edges(data=True) if d.get('risk_score') is None),None)
+      known=known_pair[2] if known_pair else None
+      unknown=unknown_pair[2] if unknown_pair else None
       a.require(known is not None and unknown is not None,'known and unknown exposures not both present')
       expected_cost=known['distance']*(1+(known['risk_score']/100)*3*.5)
-      a.require(math.isclose(known['risk_cost'],expected_cost,rel_tol=1e-12),'risk cost formula mismatch')
-      a.require(math.isclose(unknown['risk_cost'],unknown['distance'],rel_tol=1e-12),'unknown exposure did not retain distance-only cost')
-      return f"known edge index={known['risk_score']}, cost={known['risk_cost']:.2f}; unknown edge cost={unknown['risk_cost']:.2f} (distance-only)"
+      weight=webapp._route_weight(.5)
+      measured=weight(*known_pair)
+      unknown_cost=weight(*unknown_pair)
+      a.require(math.isclose(measured,expected_cost,rel_tol=1e-12),'risk cost formula mismatch')
+      a.require(math.isclose(unknown_cost,unknown['distance'],rel_tol=1e-12),'unknown exposure did not retain distance-only cost')
+      a.require(all('risk_cost' not in edge for *_,edge in G.edges(data=True)),'request weights were written into shared graph')
+      return f"known edge index={known['risk_score']}, λ=.5 cost={measured:.2f}; unknown edge cost={unknown_cost:.2f} (distance-only); shared graph unchanged"
     a.check('Risk cost formula and unknown exposure treatment',risk_cost_check)
     places={}
     for p in webapp.VERIFIED_CHAMOLI_SETTLEMENTS:
@@ -256,7 +262,7 @@ def run(gis_root: Path):
     def sensitivity():
       src,dst=point('Gopeshwar'),point('Karnaprayag'); results=[]
       for lam in (0,.5,1.5):
-        r=c.post('/api/find-route',json={'source_lat':src[0],'source_lon':src[1],'dest_lat':dst[0],'dest_lon':dst[1],'lambda':lam}); a.require(r.status_code==200,f'lambda={lam} failed: {r.get_json()}'); p=r.get_json()['routes']; known=next(d for *_,d in webapp.ROAD_GRAPH.edges(data=True) if d.get('risk_score') is not None); results.append({'lambda':lam,'shortest_km':p['shortest']['properties']['distance_km'],'alternative_km':p['alternative']['properties']['distance_km'] if p.get('alternative') else None,'measured_edge_risk_cost':round(known['risk_cost'],2)})
+        r=c.post('/api/find-route',json={'source_lat':src[0],'source_lon':src[1],'dest_lat':dst[0],'dest_lon':dst[1],'lambda':lam}); a.require(r.status_code==200,f'lambda={lam} failed: {r.get_json()}'); p=r.get_json()['routes']; u,v,known=next((u,v,d) for u,v,d in webapp.ROAD_GRAPH.edges(data=True) if d.get('risk_score') is not None); measured=webapp._route_weight(lam)(u,v,known); results.append({'lambda':lam,'shortest_km':p['shortest']['properties']['distance_km'],'alternative_km':p['alternative']['properties']['distance_km'] if p.get('alternative') else None,'measured_edge_risk_cost':round(measured,2)})
       a.require(results[0]['measured_edge_risk_cost'] < results[1]['measured_edge_risk_cost'] < results[2]['measured_edge_risk_cost'],'changing lambda did not change edge costs')
       a.require(len({r['shortest_km'] for r in results})==1,'distance-shortest path unexpectedly depends on lambda')
       return json.dumps(results)+'; edge costs change monotonically, but route selection did not change for this corridor'
@@ -270,13 +276,12 @@ def run(gis_root: Path):
       for p1,p2 in zip(coords,coords[1:]):
         u=(round(p1[1],5),round(p1[0],5)); v=(round(p2[1],5),round(p2[0],5)); route_edges.append((webapp.ROAD_GRAPH[u][v],u,v))
       edge,u,v=max(route_edges,key=lambda item:item[0]['distance'])
-      prior=(edge.get('exposure_score'),edge.get('exposure_segment_id'),edge.get('initial_risk'))
-      edge['exposure_score']=None; edge['exposure_segment_id']=None
-      edge['initial_risk']=None
+      prior=edge.get('risk_score')
+      edge['risk_score']=None
       try:
-        r=c.post('/api/find-route',json={'source_lat':src[0],'source_lon':src[1],'dest_lat':dst[0],'dest_lon':dst[1],'lambda':.5}); a.require(r.status_code==200,f'unknown-edge route failed: {r.get_json()}'); body=r.get_json(); route=body['routes']['shortest']['properties']; a.require(route['risk_coverage_pct']<100,'unknown edge was incorrectly counted as known'); a.require(any('rest has no matched value' in message for message in body['route_warnings']),'missing-coverage warning absent'); return f"coverage falls to {route['risk_coverage_pct']}%; warning explicitly states unmatched distance"
+        r=c.post('/api/find-route',json={'source_lat':src[0],'source_lon':src[1],'dest_lat':dst[0],'dest_lon':dst[1],'lambda':.5}); a.require(r.status_code==200,f'unknown-edge route failed: {r.get_json()}'); body=r.get_json(); route=body['routes']['shortest']['properties']; a.require(route['risk_coverage_pct']<100,'unknown edge was incorrectly counted as known'); a.require(any('remainder has no matched value' in message for message in body['route_warnings']),'missing-coverage warning absent'); return f"coverage falls to {route['risk_coverage_pct']}%; warning explicitly states unmatched distance"
       finally:
-        edge['exposure_score'],edge['exposure_segment_id'],edge['initial_risk']=prior
+        edge['risk_score']=prior
     a.check('Incomplete-coverage route warning and unknown edge exclusion',unknown_route_warning)
     # Error cases.
     for label,payload in [
